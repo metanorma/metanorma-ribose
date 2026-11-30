@@ -6,4 +6,6 @@ git_source(:github) { |repo| "https://github.com/#{repo}" }
 
 gemspec
 
+gem "kaleidl", "~> 0.1" # LADL label-style profile engine (metanorma-document#215 item 5)
+
 eval_gemfile("Gemfile.devel") rescue nil
