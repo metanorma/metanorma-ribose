@@ -519,12 +519,12 @@ RSpec.describe Metanorma::Ribose do
     Asciidoctor.convert(input, *OPTIONS)
 
     html = File.read("test.html", encoding: "utf-8")
-    expect(html)
-      .to match(%r[\bpre[^{]+\{[^}]+font-family: "Source Code Pro", monospace;]m)
-    expect(html)
-      .to match(%r[ div[^{]+\{[^}]+font-family: "Source Sans Pro", sans-serif;]m)
-    expect(html)
-      .to match(%r[h1, h2, h3, h4, h5, h6 \{[^}]+font-family: "Source Sans Pro", sans-serif;]m)
+    expect(css_font_family(html, "pre")).to eq('"Source Code Pro", monospace')
+    expect(css_font_family(html, "div")).to eq('"Source Sans Pro", sans-serif')
+    %w[h1 h2 h3 h4 h5 h6].each do |heading|
+      expect(css_font_family(html, heading))
+        .to eq('"Source Sans Pro", sans-serif')
+    end
   end
 
   it "uses Chinese fonts" do
@@ -541,12 +541,12 @@ RSpec.describe Metanorma::Ribose do
     Asciidoctor.convert(input, *OPTIONS)
 
     html = File.read("test.html", encoding: "utf-8")
-    expect(html)
-      .to match(%r[\bpre[^{]+\{[^}]+font-family: "Source Code Pro", monospace;]m)
-    expect(html)
-      .to match(%r[ div[^{]+\{[^}]+font-family: "Source Han Sans", serif;]m)
-    expect(html)
-      .to match(%r[h1, h2, h3, h4, h5, h6 \{[^}]+font-family: "Source Han Sans", sans-serif;]m)
+    expect(css_font_family(html, "pre")).to eq('"Source Code Pro", monospace')
+    expect(css_font_family(html, "div")).to eq('"Source Han Sans", serif')
+    %w[h1 h2 h3 h4 h5 h6].each do |heading|
+      expect(css_font_family(html, heading))
+        .to eq('"Source Han Sans", sans-serif')
+    end
   end
 
   it "uses specified fonts" do
@@ -566,10 +566,11 @@ RSpec.describe Metanorma::Ribose do
     Asciidoctor.convert(input, *OPTIONS)
 
     html = File.read("test.html", encoding: "utf-8")
-    expect(html).to match(%r[\bpre[^{]+\{[^{]+font-family: Andale Mono;]m)
-    expect(html).to match(%r[ div[^{]+\{[^}]+font-family: Zapf Chancery;]m)
-    expect(html)
-      .to match(%r[h1, h2, h3, h4, h5, h6 \{[^}]+font-family: Comic Sans;]m)
+    expect(css_font_family(html, "pre")).to eq('"Andale Mono"')
+    expect(css_font_family(html, "div")).to eq('"Zapf Chancery"')
+    %w[h1 h2 h3 h4 h5 h6].each do |heading|
+      expect(css_font_family(html, heading)).to eq('"Comic Sans"')
+    end
   end
 
   it "processes executive summaries" do
