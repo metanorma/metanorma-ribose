@@ -63,6 +63,35 @@ def htmlencode(html)
     .gsub(/\\u(....)/) { "&#x#{$1.downcase};" }
 end
 
+# The generated HTML's stylesheet as rules: a selector list and its
+# declarations per rule. Font assertions read this structure.
+def css_rules(html)
+  Nokogiri::HTML5(html).css("style").flat_map { |s| s.text.split("}") }
+    .filter_map do |rule|
+      selector, body = rule.split("{", 2)
+      next unless body
+
+      declarations = body.split(";").map(&:strip).reject(&:empty?).to_h do |d|
+        name, value = d.split(":", 2)
+        [name.strip, value.to_s.strip]
+      end
+      [selector.split(",").map(&:strip).reject(&:empty?), declarations]
+    end
+end
+
+# The font family a selector resolves to: the first rule that lists the
+# selector and declares the property. The stylesheet's reset rules list
+# the same selectors without a font-family, so the property is the test.
+def css_font_family(html, selector)
+  css_rules(html).each do |selectors, declarations|
+    next unless selectors.include?(selector)
+
+    family = declarations["font-family"]
+    return family if family
+  end
+  nil
+end
+
 ASCIIDOC_BLANK_HDR = <<~HDR.freeze
   = Document title
   Author
