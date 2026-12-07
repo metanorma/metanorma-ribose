@@ -15,6 +15,7 @@ require "htmlentities"
 require "metanorma-core"
 require "metanorma/ribose"
 require "canon"
+Moxml.configure { |c| c.adapter = :nokogiri }
 
 Canon::Config.instance.profile = :metanorma
 
@@ -66,7 +67,8 @@ end
 # The generated HTML's stylesheet as rules: a selector list and its
 # declarations per rule. Font assertions read this structure.
 def css_rules(html)
-  Nokogiri::HTML5(html).css("style").flat_map { |s| s.text.split("}") }
+  Moxml.new.parse_html(html).xpath("//style")
+    .flat_map { |s| s.text.split("}") }
     .filter_map do |rule|
       selector, body = rule.split("{", 2)
       next unless body
