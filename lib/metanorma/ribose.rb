@@ -1,6 +1,7 @@
 require "metanorma-core"
 require "metanorma-generic"
 require "metanorma/ribose/processor"
+require "metanorma/ribose/document"
 
 module Metanorma
   module Ribose
