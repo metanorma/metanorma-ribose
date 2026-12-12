@@ -6,7 +6,6 @@ end
 require "bundler/setup"
 require "asciidoctor"
 require "metanorma-ribose"
-require "isodoc/ribose/html_convert"
 require "isodoc/ribose/word_convert"
 require "metanorma-standoc"
 require "rspec/matchers"
