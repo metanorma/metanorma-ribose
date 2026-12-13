@@ -8,4 +8,8 @@ gemspec
 
 gem "kaleidl", "~> 0.1" # LADL label-style profile engine (metanorma-document#215 item 5)
 
+group :development, :test do
+  gem "sassc-embedded", "~> 1"
+end
+
 eval_gemfile("Gemfile.devel") rescue nil
