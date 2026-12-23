@@ -14,7 +14,7 @@ RSpec.describe Metanorma::Ribose::Processor do
 
   it "registers output formats against metanorma" do
     output = <<~OUTPUT
-      [[:doc, "doc"], [:html, "html"], [:pdf, "pdf"], [:presentation, "presentation.xml"], [:rxl, "rxl"], [:xml, "xml"]]
+      [[:doc, "doc"], [:docx, "docx"], [:html, "html"], [:pdf, "pdf"], [:presentation, "presentation.xml"], [:rxl, "rxl"], [:xml, "xml"]]
     OUTPUT
     expect(processor.output_formats.sort.to_s).to eq output.strip
   end
@@ -39,4 +39,26 @@ RSpec.describe Metanorma::Ribose::Processor do
       .to be_xml_equivalent_to output
   end
 
+  it "reads presentation XML for :docx" do
+    expect(processor.use_presentation_xml(:docx)).to be true
+  end
+
+  it "writes DOCX through Metanorma::Docx for :docx" do
+    FileUtils.rm_f "test.docx"
+    expect(IsoDoc::Ribose::WordConvert).not_to receive(:new)
+    expect(Metanorma::Docx).to receive(:convert)
+      .with("<x/>", "test.docx") { |_, out| File.binwrite(out, "PK\x03\x04") }
+    processor.output("<x/>", "test.xml", "test.docx", :docx)
+    expect(File.binread("test.docx", 2)).to eq "PK"
+  ensure
+    FileUtils.rm_f "test.docx"
+  end
+
+  it "keeps :doc on the legacy WordConvert, not Metanorma::Docx" do
+    expect(Metanorma::Docx).not_to receive(:convert)
+    converter = instance_double(IsoDoc::Ribose::WordConvert)
+    expect(IsoDoc::Ribose::WordConvert).to receive(:new).and_return(converter)
+    expect(converter).to receive(:convert).with("test.xml", "<x/>", nil, "test.doc")
+    processor.output("<x/>", "test.xml", "test.doc", :doc)
+  end
 end
