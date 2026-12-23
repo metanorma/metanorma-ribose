@@ -11,7 +11,10 @@ RSpec.describe Metanorma::Ribose do
       [align=mid-air]
       Para
     INPUT
-    expect(File.read("test.err.html"))
-      .to include('element "sections" incomplete; expected element "clause"')
+    messages = JSON.parse(File.read("test.diagnostics.json"))["diagnostics"]
+      .map { |d| d["message"] }
+    expect(messages).to include(
+      a_string_starting_with('element "sections" incomplete; expected element "clause"'),
+    )
   end
 end
