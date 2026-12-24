@@ -55,8 +55,27 @@ RSpec.describe Metanorma::Ribose::Processor do
       .map(&:strip).uniq
   end
 
+  # The header the first page shows.
+  def first_page_header
+    document = Nokogiri::XML(parts["word/document.xml"])
+    id = document.at_xpath("//w:sectPr/w:headerReference[@w:type='first']/@r:id",
+                           "w" => document.root.namespaces["xmlns:w"],
+                           "r" => document.root.namespaces["xmlns:r"]).value
+    rels = Nokogiri::XML(parts["word/_rels/document.xml.rels"])
+    target = rels.at_xpath("//*[@Id='#{id}']/@Target").value
+    Nokogiri::XML(parts["word/#{target}"]).xpath("//w:t").map(&:text).join
+  end
+
+  it "heads the cover with the copyright line" do
+    expect(first_page_header)
+      .to eq "© Ribose 2026 – All rights reserved"
+  end
+
   it "heads the pages as the old Word output did" do
-    expect(lines("header")).to eq ["RR Rept 9001:2026"]
+    expect(lines("header")).to contain_exactly(
+      "© Ribose 2026 – All rights reserved",
+      "RR Rept 9001:2026"
+    )
   end
 
   it "foots them as the old Word output did" do
