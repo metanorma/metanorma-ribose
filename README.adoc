@@ -20,9 +20,9 @@ The preferred way to invoke this gem is via the `metanorma` script:
 
 [source,console]
 ----
-$ metanorma --type ribose a.adoc                   # output HTML and DOC
+$ metanorma --type ribose a.adoc                   # output HTML, DOCX and PDF
 $ metanorma --type ribose --extensions html a.adoc # output just HTML
-$ metanorma --type ribose --extensions doc a.adoc  # output just DOC
+$ metanorma --type ribose --extensions docx a.adoc # output just DOCX (doc means the same)
 $ metanorma --type ribose --extensions xml a.adoc  # output Metanorma XML
 ----
 

@@ -1,4 +1,5 @@
 require "spec_helper"
+require "metanorma"
 require "metanorma-core"
 require "fileutils"
 
@@ -14,7 +15,7 @@ RSpec.describe Metanorma::Ribose::Processor do
 
   it "registers output formats against metanorma" do
     output = <<~OUTPUT
-      [[:doc, "doc"], [:docx, "docx"], [:html, "html"], [:pdf, "pdf"], [:presentation, "presentation.xml"], [:rxl, "rxl"], [:xml, "xml"]]
+      [[:doc, "docx"], [:docx, "docx"], [:html, "html"], [:pdf, "pdf"], [:presentation, "presentation.xml"], [:rxl, "rxl"], [:xml, "xml"]]
     OUTPUT
     expect(processor.output_formats.sort.to_s).to eq output.strip
   end
@@ -43,22 +44,22 @@ RSpec.describe Metanorma::Ribose::Processor do
     expect(processor.use_presentation_xml(:docx)).to be true
   end
 
-  it "writes DOCX through Metanorma::Docx for :docx" do
-    FileUtils.rm_f "test.docx"
-    expect(IsoDoc::Ribose::WordConvert).not_to receive(:new)
-    expect(Metanorma::Docx).to receive(:convert)
-      .with("<x/>", "test.docx") { |_, out| File.binwrite(out, "PK\x03\x04") }
-    processor.output("<x/>", "test.xml", "test.docx", :docx)
-    expect(File.binread("test.docx", 2)).to eq "PK"
-  ensure
-    FileUtils.rm_f "test.docx"
+  [%i[doc], %i[docx], %i[doc docx]].each do |formats|
+    it "compiles #{formats.join(' and ')} to a .docx and no .doc" do
+      File.write("test.adoc", "#{ASCIIDOC_BLANK_HDR}\n== Scope\n\nScope text.\n")
+      compiler = Metanorma::Compile.new
+      compiler.compile("test.adoc", type: :ribose, extension_keys: formats,
+                                    no_install_fonts: true)
+      expect(compiler.errors).to be_empty
+      expect(File.exist?("test.doc")).to be false
+      Zip::File.open("test.docx") do |docx|
+        expect(docx.read("word/document.xml")).to include("Scope text.")
+      end
+    end
   end
 
-  it "keeps :doc on the legacy WordConvert, not Metanorma::Docx" do
-    expect(Metanorma::Docx).not_to receive(:convert)
-    converter = instance_double(IsoDoc::Ribose::WordConvert)
-    expect(IsoDoc::Ribose::WordConvert).to receive(:new).and_return(converter)
-    expect(converter).to receive(:convert).with("test.xml", "<x/>", nil, "test.doc")
+  it "renames a .doc output name to .docx" do
+    expect(Metanorma::Docx).to receive(:convert).with("<x/>", "test.docx", any_args)
     processor.output("<x/>", "test.xml", "test.doc", :doc)
   end
 end
