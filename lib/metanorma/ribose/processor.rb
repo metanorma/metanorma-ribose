@@ -4,6 +4,17 @@ require "metanorma/docx"
 module Metanorma
   module Ribose
     class Processor < Metanorma::Generic::Processor
+      DOCX_LOCK = Mutex.new
+
+      # The name written always ends in .docx: DOCX content never goes into
+      # a .doc file. A compile asking for doc and docx runs both in parallel
+      # threads on the same file, hence the lock.
+      def self.write_docx(presxml, outname)
+        DOCX_LOCK.synchronize do
+          Metanorma::Docx.convert(presxml, outname.sub(/\.doc\z/, ".docx"))
+        end
+      end
+
       def configuration
         Metanorma::Ribose.configuration
       end
@@ -11,18 +22,16 @@ module Metanorma
       def output_formats
         super.merge(
           html: "html",
-          doc: "doc",
+          doc: "docx",
           docx: "docx",
           pdf: "pdf",
         )
       end
 
       # Metanorma::Docx reads presentation XML: without this the compile
-      # hands :docx the semantic XML, which has no fmt-* renderings.
+      # hands :doc and :docx the semantic XML, which has no fmt-* renderings.
       def use_presentation_xml(ext)
-        return true if ext == :docx
-
-        super
+        %i[doc docx].include?(ext) || super
       end
 
       def version
@@ -41,12 +50,9 @@ module Metanorma
                   script: options[:script] || "Latn",
                   fonts: fonts.empty? ? nil : fonts
           ).convert(inname, isodoc_node, nil, outname)
-        when :doc
-          IsoDoc::Ribose::WordConvert.new(options)
-            .convert(inname, isodoc_node, nil, outname)
-        when :docx
-          # Shared core DOCX converter; :doc stays on the legacy WordConvert.
-          Metanorma::Docx.convert(isodoc_node || inname, outname)
+        when :doc, :docx
+          # :doc is another name for :docx, through the shared converter.
+          self.class.write_docx(isodoc_node || inname, outname)
         when :pdf
           IsoDoc::Ribose::PdfConvert.new(options)
             .convert(inname, isodoc_node, nil, outname)

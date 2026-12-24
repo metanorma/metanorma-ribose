@@ -7,7 +7,7 @@ logoloc = File.join(
 
 RSpec.describe IsoDoc::Ribose do
   it "processes default metadata" do
-    csdc = IsoDoc::Ribose::WordConvert.new({})
+    csdc = IsoDoc::Ribose::XrefHost.new({})
     input = <<~INPUT
             <rsd-standard xmlns="https://open.ribose.com/standards/rsd">
             <bibdata type="standard">

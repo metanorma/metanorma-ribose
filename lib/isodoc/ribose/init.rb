@@ -1,4 +1,6 @@
 require "isodoc"
+require "isodoc/generic/init"
+require_relative "base_convert"
 require_relative "metadata"
 require_relative "xref"
 
@@ -10,8 +12,8 @@ module IsoDoc
       end
 
       def xref_init(lang, script, _klass, labels, options)
-        html = WordConvert.new(language: lang, script: script)
-        @xrefs = Xref.new(lang, script, html, labels, options)
+        host = XrefHost.new(language: lang, script: script)
+        @xrefs = Xref.new(lang, script, host, labels, options)
       end
 
       def i18n_init(lang, script, locale, i18nyaml = nil)
@@ -20,6 +22,12 @@ module IsoDoc
           Metanorma::Ribose.configuration.i18nyaml, @i18nyaml]
         )
       end
+    end
+
+    # Xref host: Ribose converter behaviour without an output-format stack
+    class XrefHost < IsoDoc::Generic::XrefHost
+      include BaseConvert
+      include Init
     end
   end
 end

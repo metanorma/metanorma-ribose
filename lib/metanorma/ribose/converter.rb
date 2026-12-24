@@ -58,8 +58,17 @@ module Metanorma
         IsoDoc::Ribose::PdfConvert.new(pdf_extract_attributes(node))
       end
 
-      def doc_converter(node)
-        IsoDoc::Ribose::WordConvert.new(doc_extract_attributes(node))
+      # Asciidoctor's own outputs step asks for a Word converter and names a
+      # .doc file: it gets the shared DOCX converter, which writes .docx.
+      def doc_converter(_node)
+        DocxOutput
+      end
+
+      # Answers the converter call made by the outputs step
+      module DocxOutput
+        def self.convert(presxml, _file, _debug, outname)
+          Metanorma::Ribose::Processor.write_docx(presxml, outname)
+        end
       end
     end
   end
