@@ -59,7 +59,7 @@ RSpec.describe Metanorma::Ribose::Processor do
   end
 
   it "renames a .doc output name to .docx" do
-    expect(Metanorma::Docx).to receive(:convert).with("<x/>", "test.docx")
+    expect(Metanorma::Docx).to receive(:convert).with("<x/>", "test.docx", any_args)
     processor.output("<x/>", "test.xml", "test.doc", :doc)
   end
 end

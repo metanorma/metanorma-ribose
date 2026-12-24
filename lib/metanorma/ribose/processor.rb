@@ -6,12 +6,27 @@ module Metanorma
     class Processor < Metanorma::Generic::Processor
       DOCX_LOCK = Mutex.new
 
+      # Page header, footer and logo of DOCX, worded as in the Word
+      # template; the %{...} are filled by Metanorma::Docx from bibdata.
+      DOCX_HEADER = "RR %{identifier}%[:%{year}]"
+      DOCX_COPYRIGHT = "© %{agency}%[ %{year}] – All rights reserved"
+      DOCX_PAGE = {
+        header: "\t#{DOCX_HEADER}",
+        footer: "#{DOCX_COPYRIGHT}\t%{page}",
+        even_header: DOCX_HEADER,
+        even_footer: "%{page}\t#{DOCX_COPYRIGHT}",
+        logo: File.expand_path("../../isodoc/ribose/html/logo.png", __dir__),
+        logo_width: 123.65, # points
+        logo_position: :bottom,
+      }.freeze
+
       # The name written always ends in .docx: DOCX content never goes into
       # a .doc file. A compile asking for doc and docx runs both in parallel
       # threads on the same file, hence the lock.
       def self.write_docx(presxml, outname)
         DOCX_LOCK.synchronize do
-          Metanorma::Docx.convert(presxml, outname.sub(/\.doc\z/, ".docx"))
+          Metanorma::Docx.convert(presxml, outname.sub(/\.doc\z/, ".docx"),
+                                  **DOCX_PAGE)
         end
       end
 
