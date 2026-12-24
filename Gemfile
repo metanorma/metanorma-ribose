@@ -11,6 +11,8 @@ gem "metanorma", github: "metanorma/metanorma", branch: "main"
 gem "kaleidl", "~> 0.1" # LADL label-style profile engine (metanorma-document#215 item 5)
 
 group :development, :test do
+  gem "rubocop-rake"
+  gem "rubocop-rspec"
   gem "sassc-embedded", "~> 1"
 end
 
