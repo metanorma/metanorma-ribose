@@ -15,7 +15,8 @@ module Metanorma
         footer: "#{DOCX_COPYRIGHT}\t%{page}",
         even_header: DOCX_HEADER,
         even_footer: "%{page}\t#{DOCX_COPYRIGHT}",
-        cover_header: DOCX_COPYRIGHT,
+        # The cover names the publisher in full, the footers by its short name.
+        cover_header: "© %{publisher}%[ %{year}] – All rights reserved",
         logo: File.expand_path("../../isodoc/ribose/html/logo.png", __dir__),
         logo_width: 123.65, # points
         logo_position: :bottom,

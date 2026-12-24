@@ -68,12 +68,12 @@ RSpec.describe Metanorma::Ribose::Processor do
 
   it "heads the cover with the copyright line" do
     expect(first_page_header)
-      .to eq "© Ribose 2026 – All rights reserved"
+      .to eq "© Ribose Asia Limited 2026 – All rights reserved"
   end
 
   it "heads the pages as the old Word output did" do
     expect(lines("header")).to contain_exactly(
-      "© Ribose 2026 – All rights reserved",
+      "© Ribose Asia Limited 2026 – All rights reserved",
       "RR Rept 9001:2026"
     )
   end
