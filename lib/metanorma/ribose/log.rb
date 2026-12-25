@@ -5,6 +5,7 @@ module Metanorma
         # rubocop:disable Naming/VariableNumber
         # No gem-specific log messages currently defined
       }.freeze
+      Ractor.make_shareable(RIBOSE_LOG_MESSAGES)
       # rubocop:enable Naming/VariableNumber
 
       def log_messages
