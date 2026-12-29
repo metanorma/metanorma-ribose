@@ -704,7 +704,10 @@ module Metanorma
         # document's stem notation.
         def pass_block(parent, node, path)
           label = @node&.attr("stem")
-          return if label.nil? || label.empty?
+          content = node.content.to_s
+          if label.to_s.empty? || content.lstrip.start_with?("<")
+            return passthrough_block(parent, node, path)
+          end
 
           notation = label.to_s == "latexmath" ? "latex" : label.to_s
           notation = "asciimath" if notation == "stem"
