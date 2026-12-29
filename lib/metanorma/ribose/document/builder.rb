@@ -705,7 +705,7 @@ module Metanorma
         def pass_block(parent, node, path)
           label = @node&.attr("stem")
           content = node.content.to_s
-          if label.to_s.empty? || content.lstrip.start_with?("<")
+          if label.to_s.empty? || content.lstrip.match?(/\A<(?:!--|\/?[A-Za-z])/)
             return passthrough_block(parent, node, path)
           end
 
