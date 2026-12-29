@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "metanorma/standoc"
+require "relaton/bib"
 
 module Metanorma
   module Ribose
@@ -11,8 +12,7 @@ module Metanorma
       class Root < Lutaml::Model::Serializable
         include Metanorma::Standoc::Document::RootAttributes
 
-        attribute :bibdata,
-                  Metanorma::Standoc::Document::Metadata::StandardBibData
+        attribute :bibdata, ::Relaton::Bib::Bibdata
         attribute :preface, Metanorma::Standoc::Document::Sections::Preface
         attribute :sections, Metanorma::Standoc::Document::Sections::Sections
         attribute :annex, Metanorma::Standoc::Document::Sections::AnnexSection,

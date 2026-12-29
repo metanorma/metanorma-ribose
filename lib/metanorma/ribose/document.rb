@@ -6,6 +6,7 @@ module Metanorma
   module Ribose
     module Document
       autoload :Root, "metanorma/ribose/document/root"
+      autoload :Builder, "metanorma/ribose/document/builder"
     end
   end
 end
