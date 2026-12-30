@@ -9,7 +9,6 @@ module Metanorma
       # alongside the shared Document labeller's numbered elements.
       class Labeller < Metanorma::Html::Labeller
         Lists = Metanorma::Document::Components::Lists
-        MARKERLESS_TYPES = %w[none nobullet no-bullet].freeze
         ORDERED = %w[alphabet arabic roman alphabet_upper roman_upper].freeze
         UNORDERED = %w[list_item_unordered list_item_unordered_level2
                        list_item_unordered_level3].freeze
@@ -119,15 +118,15 @@ module Metanorma
         end
 
         def item_type(list)
-          if list.is_a?(Lists::OrderedList)
-            return if MARKERLESS_TYPES.include?(list.type)
-
-            level = ORDERED.index(list.type)
-            level ||= (@list_depth - 1) % ORDERED.size
-            "list_item_ordered_level#{level + 1}"
-          else
-            UNORDERED[(@list_depth - 1) % UNORDERED.size]
+          unless list.is_a?(Lists::OrderedList)
+            return UNORDERED[(@list_depth - 1) % UNORDERED.size]
           end
+
+          # Other explicit formats (boxed, Japanese, renderer-specific)
+          # keep their presentation markers and autonum references.
+          style = list.type || ORDERED[(@list_depth - 1) % ORDERED.size]
+          level = ORDERED.index(style) or return
+          "list_item_ordered_level#{level + 1}"
         end
       end
     end

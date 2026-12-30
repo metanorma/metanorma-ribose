@@ -4,7 +4,7 @@ require "spec_helper"
 require "metanorma/core/document_html_converter"
 
 RSpec.describe "Ribose through the document HTML engine" do
-  let(:presxml) do
+  def presentation_xml(content, attributes: "")
     input = <<~INPUT
       = Document title
       Author
@@ -12,11 +12,12 @@ RSpec.describe "Ribose through the document HTML engine" do
       :nodoc:
       :novalid:
       :no-isobib:
+      #{attributes}
 
       [[scope]]
       == Scope
 
-      Ribose scope paragraph.
+      #{content}
     INPUT
     xml = Asciidoctor.convert(input, *OPTIONS)
     IsoDoc::Ribose::PresentationXMLConvert.new(presxml_options)
@@ -29,6 +30,7 @@ RSpec.describe "Ribose through the document HTML engine" do
   end
 
   it "renders a ribose document with the ribose theme" do
+    presxml = presentation_xml("Ribose scope paragraph.")
     html = Metanorma::Core::DocumentHtmlConverter.new(:ribose)
       .convert("test", presxml, true)
     expect(html).to include("Ribose scope paragraph.")
@@ -45,6 +47,30 @@ RSpec.describe "Ribose through the document HTML engine" do
 
   it "prints LADL markers on anonymous items in mixed and sibling lists" do
     expect(markers(render_lists(mixed_lists))).to eq(["a.", "—", "b.", "a."])
+  end
+
+  it "preserves the document's custom bullets at each nesting level" do
+    metadata = ":presentation-metadata-ul-label-list: ◆, o"
+    xml = presentation_xml("* Outer\n** Inner\n* Next", attributes: metadata)
+    html = Metanorma::Core::DocumentHtmlConverter.new(:ribose)
+      .convert("test", xml, true)
+    expect(markers(html)).to eq(%w[◆ o ◆])
+  end
+
+  def explicit_markers
+    <<~XML
+      <ol type="boxed"><li id="box"><fmt-name><span class="fmt-label-boxed">
+        <semx element="autonum" source="box">1</semx>
+      </span></fmt-name><p>One</p></li></ol>
+      <ol type="japanese"><li id="jp"><fmt-name>
+        <semx element="autonum" source="jp">一</semx>
+      </fmt-name><p>One</p></li></ol>
+      <ol type="R%d"><li><fmt-name>R1</fmt-name><p>One</p></li></ol>
+    XML
+  end
+
+  it "keeps presentation markers for explicit styles outside the profile" do
+    expect(markers(render_lists(explicit_markers))).to eq(%w[1 一 R1])
   end
 
   %w[none nobullet no-bullet].each do |type|

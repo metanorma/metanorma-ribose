@@ -114,6 +114,21 @@ RSpec.describe "the metanorma-ribose LADL label-style profile" do
     expect(item_labels("ul", 4)).to eq(%w[o — • o])
   end
 
+  def custom_and_default_lists
+    <<~XML
+      <clause id="scope">
+        <ol type="R%d"><li id="custom"><p>Custom</p></li></ol>
+        <ol><li id="default"><p>Default</p></li></ol>
+      </clause>
+    XML
+  end
+
+  it "only defaults to the nesting sequence when the type is absent" do
+    labels = document_labels(custom_and_default_lists)
+    expect(%w[custom default].map { |id| labels.label_for_id(id)&.value })
+      .to eq([nil, "a."])
+  end
+
   def mixed_sections
     <<~XML
       <clause id="one"><title>Start</title></clause>
