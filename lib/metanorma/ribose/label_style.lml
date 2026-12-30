@@ -1,21 +1,14 @@
-// ISO/IEC Label Style Definition in LutaML
-// Based on LADL specification in document.adoc
-
-// Main label style instance for ISO/IEC
+// Ribose Label Style Definition in LutaML
 instance RiboseLabelStyle < LabelStyle {
   name = "Ribose Label Style"
   definition {
-    The Ribose label style inherits the Ribose labeling conventions
-    * the ISO/IEC Directives, Part 2 as realized by the shared engine defaults
-    * the ISO House Style.
-
-    This style defines the labeling scheme used by Ribose deliverables.
+    Numbering and cross-reference labels for Ribose deliverables.
   }
 
   // References to all labellers defined in this style
 
   // EXTRACTION GAPS (engine/profile support needed):
-  // * Ribose vocabulary names clauses "Section" (xref labelled_autonum @labels["section"]) — global cross-reference templates use the Section form
+  // * Only clauses with type="section" take the Section prefix.
 
   labellers = [
     "id:clause_labeller",
@@ -39,6 +32,8 @@ instance RiboseLabelStyle < LabelStyle {
     "id:list_labeller",
     "id:annex_list_labeller",
     "id:unordered_list_item_labeller",
+    "id:unordered_list_item_level2_labeller",
+    "id:unordered_list_item_level3_labeller",
     "id:ordered_list_item_level1_labeller",
     "id:ordered_list_item_level2_labeller",
     "id:ordered_list_item_level3_labeller",
@@ -92,6 +87,8 @@ instance RiboseLabelStyle < LabelStyle {
     AnnexListLabelTemplate,
     AnnexListGlobalLabelTemplate,
     UnorderedListItemLabelTemplate,
+    UnorderedListItemLevel2LabelTemplate,
+    UnorderedListItemLevel3LabelTemplate,
     OrderedListItemLevel1LabelTemplate,
     OrderedListItemLevel2LabelTemplate,
     OrderedListItemLevel3LabelTemplate,
@@ -112,7 +109,7 @@ instance RiboseLabelStyle < LabelStyle {
 // Define the document context
 instance DocumentContext < LabelContext {
   name = "document"
-  definition "Top-level document context for ISO/IEC documents"
+  definition "Top-level document context for Ribose documents"
 }
 
 // Clause labeling
@@ -572,10 +569,10 @@ instance AnnexListLabeller < Labeller {
   definition "Labeller for lists in annexes"
 }
 
-// List item labeling - unordered
+// Unordered markers repeat every three levels, counting mixed lists.
 instance UnorderedListItemLabelTemplate < LabelTemplate {
-  pattern = "—"
-  definition "Template for unordered list items at all levels"
+  pattern = "o"
+  definition "Template for first level unordered list items"
 }
 
 instance UnorderedListItemLabeller < Labeller {
@@ -587,9 +584,37 @@ instance UnorderedListItemLabeller < Labeller {
   definition "Labeller for unordered list items"
 }
 
-// List item labeling - ordered, level 1 (a), b), c)...)
+instance UnorderedListItemLevel2LabelTemplate < LabelTemplate {
+  pattern = "—"
+  definition "Template for second level unordered list items"
+}
+
+instance UnorderedListItemLevel2Labeller < Labeller {
+  id = "unordered_list_item_level2_labeller"
+  sequence = DecimalNumericSequence
+  context = ListContext
+  type = "list_item_unordered_level2"
+  template = UnorderedListItemLevel2LabelTemplate
+  definition "Labeller for second level unordered list items"
+}
+
+instance UnorderedListItemLevel3LabelTemplate < LabelTemplate {
+  pattern = "•"
+  definition "Template for third level unordered list items"
+}
+
+instance UnorderedListItemLevel3Labeller < Labeller {
+  id = "unordered_list_item_level3_labeller"
+  sequence = DecimalNumericSequence
+  context = ListContext
+  type = "list_item_unordered_level3"
+  template = UnorderedListItemLevel3LabelTemplate
+  definition "Labeller for third level unordered list items"
+}
+
+// List item labeling - ordered, level 1
 instance OrderedListItemLevel1LabelTemplate < LabelTemplate {
-  pattern = "%n)"
+  pattern = "%n."
   definition "Template for first level ordered list items"
 }
 
@@ -602,9 +627,9 @@ instance OrderedListItemLevel1Labeller < Labeller {
   definition "Labeller for first level ordered list items"
 }
 
-// List item labeling - ordered, level 2 (1), 2), 3)...)
+// List item labeling - ordered, level 2
 instance OrderedListItemLevel2LabelTemplate < LabelTemplate {
-  pattern = "%n)"
+  pattern = "%n."
   definition "Template for second level ordered list items"
 }
 
@@ -618,9 +643,9 @@ instance OrderedListItemLevel2Labeller < Labeller {
   definition "Labeller for second level ordered list items"
 }
 
-// List item labeling - ordered, level 3 (i), ii), iii)...)
+// List item labeling - ordered, level 3
 instance OrderedListItemLevel3LabelTemplate < LabelTemplate {
-  pattern = "%n)"
+  pattern = "%n."
   definition "Template for third level ordered list items"
 }
 
@@ -634,15 +659,15 @@ instance OrderedListItemLevel3Labeller < Labeller {
   definition "Labeller for third level ordered list items"
 }
 
-// List item labeling - ordered, level 4 (a), b), c)... - repeats first level)
+// List item labeling - ordered, level 4
 instance OrderedListItemLevel4LabelTemplate < LabelTemplate {
-  pattern = "%n)"
+  pattern = "%n."
   definition "Template for fourth level ordered list items"
 }
 
 instance OrderedListItemLevel4Labeller < Labeller {
   id = "ordered_list_item_level4_labeller"
-  sequence = AlphaLowerNumericSequence
+  sequence = AlphaUpperNumericSequence
   context = ListContext
   parent = OrderedListItemLevel3Labeller
   type = "list_item_ordered_level4"
