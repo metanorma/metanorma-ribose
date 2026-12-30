@@ -11,6 +11,15 @@ module Metanorma
           def list_label(item)
             coordinator.numbering&.local_for(item) || super
           end
+
+          # With no LADL markers the browser would supply its own numbers.
+          def render_list_with_attached_notes(list, items, tag, attrs, placed)
+            if tag == "ol" && list.type == "none" &&
+                !attrs.include?("mn-labeled-list")
+              attrs += element_attrs(class: "mn-labeled-list")
+            end
+            super
+          end
         end
 
         def initialize

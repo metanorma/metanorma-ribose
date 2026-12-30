@@ -26,6 +26,21 @@ module Metanorma
 
         private
 
+        # An explicit LADL number is literal. Format the author's starting
+        # position with the same sequence as an automatically numbered item.
+        def prepare_profile(profile)
+          @item_sequences = {}
+          profile.to_h.fetch("instances").each do |instance|
+            next unless instance["type"] == "Labeller"
+
+            props = instance["properties"]
+            next unless props["context"] == { "ref" => "ListContext" }
+
+            @item_sequences[props["type"]] = props.dig("sequence", "ref")
+          end
+          super
+        end
+
         def project(element, **)
           list = element.is_a?(Lists::UnorderedList)
           @list_depth += 1 if list
@@ -72,17 +87,40 @@ module Metanorma
         end
 
         def add_items(node, list)
+          type = item_type(list) or return
+
           node["context"] = "ListContext"
-          type = item_type(list)
-          Array(list.listitem).each do |item|
-            id = node_id(item)
-            @item_ids[item] = id unless item.id
-            node["children"] << { "id" => id, "type" => type, "children" => [] }
+          start = list_start(list)
+          Array(list.listitem).each_with_index do |item, index|
+            child = item_node(item, type)
+            child["number"] = item_number(type, start + index) if start
+            node["children"] << child
           end
+        end
+
+        def list_start(list)
+          return unless list.is_a?(Lists::OrderedList)
+
+          start = Integer(list.start.to_s, 10, exception: false)
+          start unless start == 1
+        end
+
+        def item_node(item, type)
+          id = node_id(item)
+          @item_ids[item] = id unless item.id
+          { "id" => id, "type" => type, "children" => [] }
+        end
+
+        def item_number(type, position)
+          return position.to_s unless position.positive?
+
+          Kaleidl.sequence_value(@item_sequences.fetch(type), position)
         end
 
         def item_type(list)
           if list.is_a?(Lists::OrderedList)
+            return if list.type == "none"
+
             level = ORDERED.index(list.type)
             level ||= (@list_depth - 1) % ORDERED.size
             "list_item_ordered_level#{level + 1}"
