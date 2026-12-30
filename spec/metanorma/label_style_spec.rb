@@ -73,24 +73,76 @@ RSpec.describe "the metanorma-ribose LADL label-style profile" do
     expect(labels.fetch("entry-note").reference).to eq("Note 1")
   end
 
-  def list_labels(types)
-    children = []
-    types.reverse_each do |type|
-      item = { "id" => type, "type" => type, "children" => children }
-      children = [{ "id" => "list-#{type}", "type" => "list",
-                    "context" => "ListContext", "children" => [item] }]
+  def presentation(xml)
+    <<~XML
+      <metanorma xmlns="https://www.metanorma.org/ns/standoc" type="presentation">
+        <sections>#{xml}</sections>
+      </metanorma>
+    XML
+  end
+
+  def document_labels(xml, **options)
+    root = Metanorma::Ribose::Document::Root.from_xml(presentation(xml))
+    renderer = Metanorma::Core::Flavors
+      .renderer_for(root, format: :html, flavor: :ribose).new
+    renderer.generate_full_document(root, **options)
+    renderer.numbering
+  end
+
+  def nested_list(tag, depth)
+    depth.downto(1).reduce("") do |children, level|
+      <<~XML
+        <#{tag} id="list#{level}">
+          <li id="item#{level}"><p>Body</p>#{children}</li>
+          <li id="second#{level}"><p>Second</p></li>
+        </#{tag}>
+      XML
     end
-    clause_labels(children).fetch_values(*types).map(&:value)
+  end
+
+  def item_labels(tag, depth)
+    content = nested_list(tag, depth)
+    labels = document_labels(%(<clause id="scope">#{content}</clause>))
+    (1..depth).map { |i| labels.label_for_id("item#{i}")&.value }
   end
 
   it "uses Ribose punctuation and letter case at each ordered list level" do
-    types = (1..4).map { |level| "list_item_ordered_level#{level}" }
-    expect(list_labels(types)).to eq(%w[a. 1. i. A.])
+    expect(item_labels("ol", 5)).to eq(%w[a. 1. i. A. I.])
   end
 
   it "uses the Ribose unordered list markers" do
-    types = %w[list_item_unordered list_item_unordered_level2
-               list_item_unordered_level3]
-    expect(list_labels(types)).to eq(%w[o — •])
+    expect(item_labels("ul", 4)).to eq(%w[o — • o])
+  end
+
+  def mixed_sections
+    <<~XML
+      <clause id="one"><title>Start</title></clause>
+      <clause id="two" type="section">
+        <title>Details</title>
+        <clause id="sub" type="section"><title>Limits</title></clause>
+        <clause id="plain"><title>Notes</title></clause>
+      </clause>
+      <clause id="three"><title>End</title></clause>
+    XML
+  end
+
+  it "shares clause numbers while naming only typed sections" do
+    labels = document_labels(mixed_sections)
+    ids = %w[one two sub plain three]
+    references = ids.map { |id| labels.label_for_id(id).reference }
+    expected = ["Clause 1", "Section 2", "Section 2.1", "2.2", "Clause 3"]
+    expect(references).to eq(expected)
+  end
+
+  it "keeps the section's own number in a nested autonum marker" do
+    expect(document_labels(mixed_sections).number_for_id("sub")).to eq("1")
+  end
+
+  it "uses the section vocabulary for both captions and references" do
+    names = { "section" => "Part" }
+    labels = document_labels(mixed_sections, labeller_profile: profile_path,
+                                             labeller_labels: names)
+    label = labels.label_for_id("sub")
+    expect([label.value, label.reference]).to eq(["Part 2.1", "Part 2.1"])
   end
 end

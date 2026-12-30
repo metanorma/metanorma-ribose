@@ -34,4 +34,25 @@ RSpec.describe "Ribose through the document HTML engine" do
     expect(html).to include("Ribose scope paragraph.")
     expect(html).to include("#2d1b69")
   end
+
+  it "prints LADL markers on anonymous items in mixed and sibling lists" do
+    html = Metanorma::Core::DocumentHtmlConverter.new(:ribose)
+      .convert("test", list_document, true)
+    expect(html.scan(%r{<span class="li-label">([^<]+)</span>}).flatten)
+      .to eq(["a.", "—", "b.", "a."])
+  end
+
+  def list_document
+    <<~XML
+      <metanorma xmlns="https://www.metanorma.org/ns/standoc" type="presentation">
+        <sections>
+          <clause id="lists"><title>Lists</title>
+            <ol><li><p>Outer</p><ul><li><p>Inner</p></li></ul></li>
+              <li><p>Next</p></li></ol>
+            <ol><li><p>Restart</p></li></ol>
+          </clause>
+        </sections>
+      </metanorma>
+    XML
+  end
 end

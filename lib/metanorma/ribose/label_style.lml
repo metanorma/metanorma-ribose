@@ -7,11 +7,9 @@ instance RiboseLabelStyle < LabelStyle {
 
   // References to all labellers defined in this style
 
-  // EXTRACTION GAPS (engine/profile support needed):
-  // * Only clauses with type="section" take the Section prefix.
-
   labellers = [
     "id:clause_labeller",
+    "id:section_labeller",
     "id:subclause_labeller",
     "id:annex_labeller",
     "id:annex_clause_labeller",
@@ -38,7 +36,8 @@ instance RiboseLabelStyle < LabelStyle {
     "id:ordered_list_item_level1_labeller",
     "id:ordered_list_item_level2_labeller",
     "id:ordered_list_item_level3_labeller",
-    "id:ordered_list_item_level4_labeller"
+    "id:ordered_list_item_level4_labeller",
+    "id:ordered_list_item_level5_labeller"
   ]
 
   // References to all sequences used in this style
@@ -46,13 +45,15 @@ instance RiboseLabelStyle < LabelStyle {
     DecimalNumericSequence,
     AlphaLowerNumericSequence,
     AlphaUpperNumericSequence,
-    RomanLowerNumericSequence
+    RomanLowerNumericSequence,
+    RomanUpperNumericSequence
   ]
 
   // References to all templates used in this style
   templates = [
     ClauseLabelTemplate,
     ClauseGlobalLabelTemplate,
+    SectionLabelTemplate,
     SubclauseLabelTemplate,
     SubclauseGlobalLabelTemplate,
     AnnexLabelTemplate,
@@ -95,7 +96,8 @@ instance RiboseLabelStyle < LabelStyle {
     OrderedListItemLevel1LabelTemplate,
     OrderedListItemLevel2LabelTemplate,
     OrderedListItemLevel3LabelTemplate,
-    OrderedListItemLevel4LabelTemplate
+    OrderedListItemLevel4LabelTemplate,
+    OrderedListItemLevel5LabelTemplate
   ]
 
   // References to all contexts used in this style
@@ -147,6 +149,22 @@ instance ClauseLabeller < Labeller {
   template = ClauseLabelTemplate
   global_template = ClauseGlobalLabelTemplate
   definition "Labeller for clauses in the main document"
+}
+
+// A typed section uses the number assigned in the ordinary clause hierarchy.
+instance SectionLabelTemplate < LabelTemplate {
+  pattern = "{section} %n"
+  definition "Caption and reference of a clause with type section"
+}
+
+instance SectionLabeller < Labeller {
+  id = "section_labeller"
+  sequence = DecimalNumericSequence
+  context = DocumentContext
+  type = "section"
+  template = SectionLabelTemplate
+  global_template = SectionLabelTemplate
+  definition "Display a section using its assigned clause number"
 }
 
 // Subclause templates
@@ -697,4 +715,19 @@ instance OrderedListItemLevel4Labeller < Labeller {
   type = "list_item_ordered_level4"
   template = OrderedListItemLevel4LabelTemplate
   definition "Labeller for fourth level ordered list items"
+}
+
+instance OrderedListItemLevel5LabelTemplate < LabelTemplate {
+  pattern = "%n."
+  definition "Template for fifth level ordered list items"
+}
+
+instance OrderedListItemLevel5Labeller < Labeller {
+  id = "ordered_list_item_level5_labeller"
+  sequence = RomanUpperNumericSequence
+  context = ListContext
+  parent = OrderedListItemLevel4Labeller
+  type = "list_item_ordered_level5"
+  template = OrderedListItemLevel5LabelTemplate
+  definition "Labeller for fifth level ordered list items"
 }
