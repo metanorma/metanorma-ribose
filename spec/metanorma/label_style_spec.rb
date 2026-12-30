@@ -43,6 +43,36 @@ RSpec.describe "the metanorma-ribose LADL label-style profile" do
     expect(labels).to eq([nil, "0.1", "Clause 1", "1.1"])
   end
 
+  def clause_labels(children, vocabulary = {})
+    clause = { "id" => "scope", "type" => "clause",
+               "context" => "ClauseContext", "children" => children }
+    tree = { "id" => "doc", "type" => "document",
+             "context" => "DocumentContext", "children" => [clause] }
+    Kaleidl::Engine.new(Kaleidl.load_profile(profile_path), vocabulary)
+      .label(tree).labels_by_element_id
+  end
+
+  def note_and_examples
+    [{ "type" => "note", "id" => "n" },
+     { "type" => "example", "id" => "a" },
+     { "type" => "example", "id" => "b" }]
+  end
+
+  it "uses the localized cross-reference names without a parent prefix" do
+    names = { "note_xref" => "Note", "example_xref" => "Example" }
+    labels = clause_labels(note_and_examples, names)
+    expect(labels.fetch_values("n", "a", "b").map(&:reference))
+      .to eq(["Note", "Example 1", "Example 2"])
+  end
+
+  it "numbers a lone note to entry in a term reference" do
+    term = { "type" => "subclause", "id" => "term",
+             "context" => "SubclauseContext",
+             "children" => [{ "type" => "termnote", "id" => "entry-note" }] }
+    labels = clause_labels([term], "note_xref" => "Note")
+    expect(labels.fetch("entry-note").reference).to eq("Note 1")
+  end
+
   def list_labels(types)
     children = []
     types.reverse_each do |type|
@@ -50,13 +80,7 @@ RSpec.describe "the metanorma-ribose LADL label-style profile" do
       children = [{ "id" => "list-#{type}", "type" => "list",
                     "context" => "ListContext", "children" => [item] }]
     end
-    clause = { "id" => "scope", "type" => "clause",
-               "context" => "ClauseContext", "children" => children }
-    tree = { "id" => "doc", "type" => "document",
-             "context" => "DocumentContext", "children" => [clause] }
-    labels = Kaleidl::Engine.new(Kaleidl.load_profile(profile_path))
-      .label(tree).labels_by_element_id
-    labels.fetch_values(*types).map(&:value)
+    clause_labels(children).fetch_values(*types).map(&:value)
   end
 
   it "uses Ribose punctuation and letter case at each ordered list level" do

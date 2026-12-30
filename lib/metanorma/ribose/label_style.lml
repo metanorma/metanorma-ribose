@@ -19,6 +19,7 @@ instance RiboseLabelStyle < LabelStyle {
     "id:annex_note_labeller",
     "id:annex_example_labeller",
     "id:subclause_note_labeller",
+    "id:termnote_labeller",
     "id:subclause_example_labeller",
     "id:figure_labeller",
     "id:annex_figure_labeller",
@@ -74,6 +75,8 @@ instance RiboseLabelStyle < LabelStyle {
     NoteMultipleLabelTemplate,
     NoteSingleGlobalLabelTemplate,
     NoteMultipleGlobalLabelTemplate,
+    TermNoteLabelTemplate,
+    TermNoteGlobalLabelTemplate,
     ExampleSingleLabelTemplate,
     ExampleMultipleLabelTemplate,
     ExampleSingleGlobalLabelTemplate,
@@ -391,12 +394,12 @@ instance NoteMultipleLabelTemplate < LabelTemplate {
 }
 
 instance NoteSingleGlobalLabelTemplate < LabelTemplate {
-  pattern = "%parent, {note}"
+  pattern = "{note_xref}"
   definition "Template for global single note references"
 }
 
 instance NoteMultipleGlobalLabelTemplate < LabelTemplate {
-  pattern = "%parent, {note} %n"
+  pattern = "{note_xref} %n"
   definition "Template for global multiple note references"
   condition = {
     type = "element_count_gt"
@@ -428,6 +431,27 @@ instance SubclauseNoteLabeller < Labeller {
   definition "Labeller for notes within subclauses (counter restarts per subclause)"
 }
 
+// A note to entry retains its number even when it is the only one.
+instance TermNoteLabelTemplate < LabelTemplate {
+  pattern = "{note_xref} %n to entry"
+  definition "Caption of a note to a term entry"
+}
+
+instance TermNoteGlobalLabelTemplate < LabelTemplate {
+  pattern = "{note_xref} %n"
+  definition "Cross-reference to a note to a term entry"
+}
+
+instance TermNoteLabeller < Labeller {
+  id = "termnote_labeller"
+  sequence = DecimalNumericSequence
+  context = SubclauseContext
+  type = "termnote"
+  template = TermNoteLabelTemplate
+  global_template = TermNoteGlobalLabelTemplate
+  definition "Notes numbered independently within each term entry"
+}
+
 // Example labeling
 instance ExampleSingleLabelTemplate < LabelTemplate {
   pattern = "{example}"
@@ -444,12 +468,12 @@ instance ExampleMultipleLabelTemplate < LabelTemplate {
 }
 
 instance ExampleSingleGlobalLabelTemplate < LabelTemplate {
-  pattern = "%parent, EXAMPLE"
+  pattern = "{example_xref}"
   definition "Template for global single example references"
 }
 
 instance ExampleMultipleGlobalLabelTemplate < LabelTemplate {
-  pattern = "%parent, EXAMPLE %n"
+  pattern = "{example_xref} %n"
   definition "Template for global multiple example references"
   condition = {
     type = "element_count_gt"
