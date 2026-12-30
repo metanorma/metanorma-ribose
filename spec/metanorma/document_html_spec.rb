@@ -47,11 +47,32 @@ RSpec.describe "Ribose through the document HTML engine" do
     expect(markers(render_lists(mixed_lists))).to eq(["a.", "—", "b.", "a."])
   end
 
-  it "suppresses LADL and browser markers for type none" do
-    html = render_lists('<ol type="none"><li><p>Plain</p></li></ol>')
-    list = html[%r{<ol\b.*?</ol>}m]
-    expect(list)
-      .to match(%r{class="mn-labeled-list"[^>]*>\s*<li>\s*<p>Plain</p>})
+  %w[none nobullet no-bullet].each do |type|
+    it "suppresses LADL and browser markers for type #{type}" do
+      html = render_lists(%(<ol type="#{type}"><li><p>Plain</p></li></ol>))
+      list = html[%r{<ol\b.*?</ol>}m]
+      expect(list)
+        .to match(%r{class="mn-labeled-list"[^>]*>\s*<li>\s*<p>Plain</p>})
+    end
+  end
+
+  def markerless_parent
+    render_lists(<<~XML)
+      <ol id="mn-labeled-list" type="nobullet" start="4">
+        <li id="plain"><p>Plain</p>
+          <ol type="arabic"><li><p>Nested</p></li></ol>
+        </li>
+      </ol>
+    XML
+  end
+
+  it "suppresses browser markers even when the list ID matches the class" do
+    tag = markerless_parent[/<ol\b[^>]*>/]
+    expect(tag).to include('class="mn-labeled-list"')
+  end
+
+  it "keeps nested numbering when the parent suppresses markers" do
+    expect(markers(markerless_parent)).to eq(["1."])
   end
 
   it "counts from an explicit Arabic start and resets the next list" do

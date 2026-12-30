@@ -14,8 +14,8 @@ module Metanorma
 
           # With no LADL markers the browser would supply its own numbers.
           def render_list_with_attached_notes(list, items, tag, attrs, placed)
-            if tag == "ol" && list.type == "none" &&
-                !attrs.include?("mn-labeled-list")
+            if tag == "ol" && Labeller::MARKERLESS_TYPES.include?(list.type) &&
+                !attrs.include?('class="mn-labeled-list"')
               attrs += element_attrs(class: "mn-labeled-list")
             end
             super
