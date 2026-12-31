@@ -27,12 +27,15 @@ module Metanorma
         def build_body(root, body)
           root.annex ||= []
 
-          logical_tree(body).each_with_index do |entry, index|
+          entries = logical_tree(body)
+          prefetch_bibliography(entries)
+          entries.each_with_index do |entry, index|
             at = "document/#{index}"
             if entry.is_a?(Logical)
               add_section(root, entry, at)
             elsif entry.is_a?(CORE::Bibliography)
-              add_references(root, entry, normative: false, path: at)
+              add_references(root, entry,
+                             normative: normative_references?(entry), path: at)
             elsif entry.is_a?(CORE::HeaderElement) ||
                 entry.is_a?(CORE::FrontmatterBlock) || comment?(entry)
               next
@@ -46,6 +49,25 @@ module Metanorma
         end
 
         private
+
+        # Resolve every bibliography entry before the body is built: body
+        # cross references to bibliography anchors become erefs carrying the
+        # entry's citation label.
+        def prefetch_bibliography(entries)
+          Array(entries).each do |entry|
+            case entry
+            when Logical
+              prefetch_bibliography(entry.children)
+              prefetch_bibliography(Array(entry.node.children))
+            when CORE::Bibliography
+              Array(entry.entries).each { |item| resolve_entry(item) }
+            when CORE::BibliographyEntry
+              resolve_entry(entry)
+            when CORE::SectionElement, CORE::PreambleElement
+              prefetch_bibliography(Array(entry.children))
+            end
+          end
+        end
 
         def loose_section(root)
           @loose_section ||= begin
@@ -405,6 +427,7 @@ module Metanorma
           elsif node.is_a?(CORE::Bibliography)
             add_reference_entries(section, node, path)
           end
+          cleanup_references_section(section)
           root.bibliography ||= S::BibliographySection.new
           root.bibliography.references ||= []
           append(root.bibliography, "references", section)
@@ -428,6 +451,7 @@ module Metanorma
               block(section, child, at)
             end
           end
+          cleanup_references_section(section)
           section
         end
 
@@ -440,6 +464,7 @@ module Metanorma
           refs.title = title_element(node.title)
           refs.references = []
           add_reference_entries(refs, node, path)
+          cleanup_references_section(refs)
           append(section, "references", refs)
         end
 
@@ -450,21 +475,73 @@ module Metanorma
           end
         end
 
-        # A simple bibliography entry record; full Relaton resolution is
-        # the flavor's bibliography concern (the entry citation fields are
-        # carried as they are read from the source).
-        def bibliography_item(entry, path)
-          ref_text = entry.ref_text.to_s
-          item = ::Relaton::Bib::ItemData.new(
-            type: "standard",
-            docidentifier: (entry.document_id ? [bibliography_identifier(entry.document_id)] : []),
-            formattedref: (ref_text.empty? ? nil : ::Relaton::Bib::Formattedref.new(content: ref_text)),
+        # A bibliography entry resolved to its Relaton record through the
+        # shared bibliography resolver (the same resolution the legacy
+        # converter performs: Relaton database lookup with the citation
+        # and annotation fields as fallback).
+        def bibliography_item(entry, _path)
+          resolve_entry(entry)
+        end
+
+        def normative_references?(node)
+          clause_type(node)&.type == "normative-references"
+        end
+
+        def bibliography
+          @bibliography ||= ::Metanorma::Document::Builder::Bibliography.new(
+            @converter, @node, attachments: @extension_attachments,
           )
-          item.extend(::Metanorma::Document::ReferenceAnchor)
-          anchor = entry.anchor_name.to_s
-          item.anchor = anchor unless anchor.empty?
-          item.id = "_#{Metanorma::Utils.random_uuid}"
+        end
+
+        def resolve_entry(entry)
+          @resolved_entries ||= {}
+          @resolved_entries[entry.anchor_name.to_s] ||= begin
+            item = bibliography.resolve(entry)
+            smartformat_item(item)
+            bibitems[entry.anchor_name.to_s] = item
+            item
+          end
+        end
+
+        def smartformat_item(item)
+          Array(item.title).each { |title| smartformat_field(title) }
+          Array(item.abstract).each { |abstract| smartformat_field(abstract) }
+          if item.docnumber.is_a?(String)
+            formatted = smartquotes? ? Metanorma::Utils.smartformat(item.docnumber) :
+              dumbquote_typography(item.docnumber)
+            item.docnumber = formatted unless formatted == item.docnumber
+          end
+          Array(item.relation).each do |relation|
+            smartformat_item(relation.bibitem) if relation.bibitem
+          end
           item
+        end
+
+        def smartformat_field(field)
+          content = field.content
+          return unless content.is_a?(String)
+
+          formatted = if smartquotes?
+                        Metanorma::Utils.smartformat(content)
+                      else
+                        dumbquote_typography(content)
+                      end
+          field.content = formatted unless formatted == content
+        end
+
+        def bibitems
+          @bibitems ||= {}
+        end
+
+        def reference_citation(target)
+          bibitem_citeas(target)
+        end
+
+        def bibitem_citeas(bibitemid)
+          item = bibitems[bibitemid.to_s] or return nil
+          identifier = Array(item.docidentifier).find(&:primary) ||
+            Array(item.docidentifier).first
+          formatted_citeas_identifier(identifier)
         end
 
         def bibliography_identifier(code, type = "Ribose")
@@ -685,6 +762,8 @@ module Metanorma
         # enclosing block when the model admits one; a plantuml diagram
         # source has no rendered image on the model front end.
         def block(parent, node, path)
+          return if comment?(node)
+
           if node.is_a?(CORE::LiteralBlock)
             return literal_block(parent, node, path)
           elsif node.is_a?(CORE::PassBlock)
@@ -878,13 +957,26 @@ module Metanorma
         def add_boilerplate(root)
           return unless root.class.attributes.key?(:boilerplate)
 
-          path = File.expand_path("../boilerplate.adoc", __dir__)
-          return unless File.file?(path)
+          path = boilerplate_path
+          return unless path
 
           rendered = ::Liquid::Template.parse(
             File.read(path, encoding: "UTF-8"),
           ).render(boilerplate_template_vars(root))
           root.boilerplate = boilerplate_model(rendered)
+        end
+
+        # The flavor's boilerplate authority file (`:boilerplate-authority:`,
+        # injected from the flavor configuration's copyright notice) wins
+        # over the flavor's built-in template.
+        def boilerplate_path
+          authority = @node&.attr("boilerplate-authority").to_s
+          unless authority.empty?
+            path = File.expand_path(authority, @node&.attr("docdir").to_s)
+            return path if File.file?(path)
+          end
+          path = File.expand_path("../boilerplate.adoc", __dir__)
+          File.file?(path) ? path : nil
         end
 
         def boilerplate_template_vars(root)
@@ -919,10 +1011,20 @@ module Metanorma
             attr_name = element.tr("-", "_").to_sym
             next unless boilerplate.class.attributes.key?(attr_name)
 
-            append(boilerplate, element,
-                   boilerplate_statement(node, "document/boilerplate/#{index}"))
+            statement = boilerplate_statement(node, "document/boilerplate/#{index}")
+            next if boilerplate_statement_empty?(statement)
+
+            append(boilerplate, element, statement)
           end
           boilerplate
+        end
+
+        def boilerplate_statement_empty?(statement)
+          statement.class.attributes.keys.all? do |name|
+            value = statement.public_send(name)
+            value.nil? || (value.is_a?(Array) && value.empty?) ||
+              value.to_s.empty?
+          end
         end
 
         def boilerplate_statement(node, path)

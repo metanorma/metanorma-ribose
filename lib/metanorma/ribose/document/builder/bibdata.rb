@@ -155,7 +155,7 @@ module Metanorma
                       default.nil? || default.empty? ? [] : [default]
                     end
             names.compact.map do |name|
-              contributor(role, organization: organization(name))
+              contributor(role, organization: organization(name, source))
             end
           end
 
@@ -216,22 +216,53 @@ module Metanorma
             )
           end
 
-          def organization(name)
+          def organization(name, source = nil)
             name = name.to_s
-            abbreviation = organization_abbreviation(name)
+            source ||= organization_attribute_source(name)
+            abbreviation = organization_abbreviation(name, source)
+            logo = organization_logo(source)
             B::Organization.new(
               name: [typed_string(organization_name(name))],
               abbreviation: abbreviation.empty? ? nil : B::LocalizedString.new(content: abbreviation),
+              logo: logo ? [logo] : [],
             )
           end
 
-          def organization_abbreviation(name)
+          def organization_attribute_source(name)
+            %w[corporate-author copyright-holder publisher pub sponsor authorizer]
+              .find do |key|
+                value = attr(key).to_s
+                !value.empty? && split_csv(value).include?(name)
+              end
+          end
+
+          def organization_abbreviation(name, source = nil)
+            if source
+              value = attr("#{source}_abbr")
+              return value.to_s if !value.nil? && !value.empty?
+            end
             long = configuration.organization_name_long.to_s
             short = configuration.organization_name_short.to_s
             return short if !long.empty? && !short.empty? && long == name.to_s
 
             abbrev = attr("#{name}_abbr") unless long == name.to_s
             abbrev.to_s
+          end
+
+          def organization_logo(source)
+            return nil if source.nil? || source.empty?
+
+            path = attr("#{source}_logo").to_s
+            return nil if path.empty?
+
+            mime = ::MIME::Types.type_for(path).first.to_s
+            inline = ::Metanorma::Document::Builder::SvgImages.inline_content(
+              path, attr("docdir") || Dir.pwd,
+            )
+            image = ::Metanorma::Document::Relaton::LogoImage.new(
+              src: path, mimetype: mime, inline_svg: inline,
+            )
+            B::Logo.new(image: image)
           end
 
           def organization_name(name)
@@ -290,7 +321,9 @@ module Metanorma
             names.map do |name|
               B::Copyright.new(
                 from: year,
-                owner: [B::ContributionInfo.new(organization: organization(name))],
+                owner: [B::ContributionInfo.new(
+                  organization: organization(name, holder),
+                )],
               )
             end
           end
