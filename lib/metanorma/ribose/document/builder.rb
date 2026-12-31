@@ -121,13 +121,41 @@ module Metanorma
         def add_introduction(root, logical, path)
           root.preface ||= S::Preface.new
           root.preface.introduction =
-            build_content_section(logical, path, obligation: "informative")
+            build_content_section(logical, path, obligation: "informative",
+                                                  title: document_label("introduction"))
         end
 
         def add_foreword(root, logical, path)
           root.preface ||= S::Preface.new
           root.preface.foreword =
-            build_content_section(logical, path, obligation: "informative")
+            build_content_section(logical, path, obligation: "informative",
+                                                  title: foreword_title(logical.node))
+        end
+
+        def foreword_title(node)
+          return node.title if keep_title?(node)
+
+          label = document_label("foreword")
+          label.nil? || label.empty? ? node.title : label
+        end
+
+        def keep_title?(node)
+          value = attribute_value(node, "keeptitle") ||
+            attribute_value(node, "keepTitle")
+          value.to_s.downcase == "true"
+        end
+
+        def build_content_section(logical, path, obligation:, title: nil)
+          node = logical.node
+          section = S::ContentSection.new(
+            id: "_#{Metanorma::Utils.random_uuid}",
+            obligation: obligation,
+          )
+          section.anchor = authored_anchor(node) if authored_anchor(node)
+          section.title = title_element(title || node.title)
+          add_logical_children(section, logical, path,
+                               clause_name: "clause", obligation: obligation)
+          section
         end
 
         # A document preamble before the first section is the legacy
@@ -201,29 +229,7 @@ module Metanorma
         end
 
         def add_terms_clause(root, logical, path)
-          if terms_entries?(logical)
-            return add_terms_entries(root, logical, path)
-          end
-
-          clause = S::ClauseSection.new(
-            id: "_#{Metanorma::Utils.random_uuid}",
-            type: "terms",
-            obligation: attribute_value(logical.node, "obligation") || "normative",
-          )
-          clause.anchor = authored_anchor(logical.node) if authored_anchor(logical.node)
-          clause.title = title_element(logical.node.title)
-          register_terms(logical)
-          logical.children.each_with_index do |child, index|
-            at = "#{path}/#{index}"
-            if child.is_a?(Logical)
-              add_terms_child(clause, child, at)
-            elsif child.is_a?(CORE::Bibliography)
-              add_references_to(clause, child, normative: false, path: at)
-            elsif !comment?(child)
-              block(clause, child, at)
-            end
-          end
-          append(root.sections, "clause", clause)
+          add_terms_entries(root, logical, path)
         end
 
         def terms_entries?(logical)
@@ -243,11 +249,15 @@ module Metanorma
           heading = label.nil? || label.empty? ? logical.node.title : label
           terms.title = title_element(heading)
           register_terms(logical)
-          insert_terms_boilerplate(terms)
+          insert_terms_boilerplate(terms, has_terms: terms_entries?(logical))
           logical.children.each_with_index do |child, index|
             at = "#{path}/#{index}"
             if child.is_a?(Logical)
-              append(terms, "term", build_term(child, at))
+              if term_entry?(child.node)
+                append(terms, "term", build_term(child, at))
+              else
+                add_terms_child(terms, child, at)
+              end
             elsif child.is_a?(CORE::Bibliography)
               add_references_to(terms, child, normative: false, path: at)
             elsif !comment?(child)
@@ -257,12 +267,14 @@ module Metanorma
           append(root.sections, "terms", terms)
         end
 
-        def insert_terms_boilerplate(terms)
+        def insert_terms_boilerplate(terms, has_terms: true)
           return if @terms_boilerplate_done
 
           @terms_boilerplate_done = true
+          primary = has_terms ? "internal_terms_boilerplate" :
+            "no_terms_boilerplate"
           [
-            document_label("internal_terms_boilerplate"),
+            document_label(primary),
             document_label("term_def_boilerplate"),
           ].each_with_index do |text, index|
             next if text.nil? || text.empty?
@@ -350,22 +362,83 @@ module Metanorma
           name = section_title(node)
           term = T::Term.new(
             id: "_#{Metanorma::Utils.random_uuid}",
-            anchor: term_anchor(node, name),
+            anchor: term_anchor(node, term_name_plain(name)),
           )
           term.preferred = [preferred_designation(name)]
           definition_blocks = verbal_blocks(logical, path)
           term.definition = [build_term_definition(definition_blocks, path)] unless definition_blocks.empty?
-          add_term_examples(term, logical, path)
           add_term_notes(term, logical, path)
+          add_term_examples(term, logical, path)
+          add_term_sources(term, logical, path)
           term
+        end
+
+        def add_term_sources(term, logical, path)
+          logical.children.each_with_index do |child, index|
+            next unless source_paragraph?(child)
+
+            source = term_source(child, "#{path}/source/#{index}")
+            term.source = Array(term.source) + [source] if source
+          end
+        end
+
+        def term_source(node, path)
+          source = source_element(node, path)
+          return nil if source.nil?
+
+          origin = source.origin
+          citation = C::ReferenceElements::Citation.new(
+            bibitemid: origin.bibitemid, type: origin.type,
+            citeas: origin.citeas, locality_stack: origin.locality_stack,
+          )
+          result = T::TermSource.new(status: source.status,
+                                     type: source.type,
+                                     origin: citation)
+          if source.modification
+            result.modification = source.modification
+          end
+          result
         end
 
         def preferred_designation(name)
           T::Designation.new(
-            expression: T::TermExpression.new(
-              name: [T::TermNameElement.new(text: [smart_text(name)])],
-            ),
+            expression: T::TermExpression.new(name: [term_name_element(name)]),
           )
+        end
+
+        def term_name_element(name)
+          raw = substitute_attributes(name.to_s)
+          element = T::TermNameElement.new
+          paragraph = inline_title_paragraph(raw)
+          children = paragraph ? Array(paragraph.children) : []
+          if children.empty?
+            element.text = [smart_text(raw)]
+          else
+            inline_content(element, paragraph, "term/name",
+                           children: children)
+          end
+          element
+        end
+
+        def term_name_plain(name)
+          raw = substitute_attributes(name.to_s)
+          paragraph = inline_title_paragraph(raw)
+          children = paragraph ? Array(paragraph.children) : []
+          children.empty? ? title_text(raw) : term_plain_text(children)
+        end
+
+        def term_plain_text(children)
+          Array(children).map do |child|
+            case child
+            when CORE::TextContent
+              child.text.to_s
+            when CORE::InlineElement
+              content = child.content.to_s
+              content.empty? ? term_plain_text(Array(child.children)) : content
+            else
+              child.to_s
+            end
+          end.join
         end
 
         def verbal_blocks(logical, path)
@@ -376,13 +449,16 @@ module Metanorma
             next if designation_paragraph?(child)
             next if term_note_block?(child)
             next if term_example_block?(child)
+            next if source_paragraph?(child)
 
             child
           end
         end
 
         def term_example_block?(node)
-          node.is_a?(CORE::ExampleBlock)
+          node.is_a?(CORE::ExampleBlock) ||
+            (node.is_a?(CORE::ParagraphBlock) &&
+              node.attr("style").to_s.strip == "example")
         end
 
         def designation_paragraph?(node)
@@ -471,19 +547,6 @@ module Metanorma
           clause
         end
 
-        def build_content_section(logical, path, obligation:)
-          node = logical.node
-          section = S::ContentSection.new(
-            id: "_#{Metanorma::Utils.random_uuid}",
-            obligation: obligation,
-          )
-          section.anchor = authored_anchor(node) if authored_anchor(node)
-          section.title = title_element(node.title)
-          add_logical_children(section, logical, path,
-                               clause_name: "clause", obligation: obligation)
-          section
-        end
-
         def add_logical_children(section, logical, path, clause_name:, obligation:)
           logical.children.each_with_index do |child, index|
             at = "#{path}/#{index}"
@@ -552,12 +615,13 @@ module Metanorma
               if child.is_a?(CORE::Bibliography)
                 add_reference_entries(section, child, at)
               elsif child.is_a?(CORE::BibliographyEntry)
-                section.references << bibliography_item(child, at)
+                append(section, "bibitem", bibliography_item(child, at))
               elsif child.is_a?(Logical)
                 append(section, "references",
                        add_references_section_from_logical(child, at,
                                                            normative: false))
-              elsif comment?(child)
+              elsif child.is_a?(CORE::HeaderElement) ||
+                  child.is_a?(CORE::FrontmatterBlock) || comment?(child)
                 next
               else
                 block(section, child, at)
@@ -565,11 +629,21 @@ module Metanorma
             end
           elsif node.is_a?(CORE::Bibliography)
             add_reference_entries(section, node, path)
+            add_bibliography_tails(section, node, path)
           end
           cleanup_references_section(section)
           root.bibliography ||= S::BibliographySection.new
           root.bibliography.references ||= []
           append(root.bibliography, "references", section)
+        end
+
+        def add_bibliography_tails(section, bibliography, path)
+          Array(bibliography.children).each_with_index do |child, index|
+            next unless child.attr("bibliography-tail").to_s == "true"
+            next if comment?(child)
+
+            block(section, child, "#{path}/tail/#{index}")
+          end
         end
 
         def add_references_section_from_logical(logical, path, normative:)
@@ -585,8 +659,10 @@ module Metanorma
             if child.is_a?(CORE::Bibliography)
               add_reference_entries(section, child, at)
             elsif child.is_a?(CORE::BibliographyEntry)
-              section.references << bibliography_item(child, at)
-            elsif !child.is_a?(Logical) && !comment?(child)
+              append(section, "bibitem", bibliography_item(child, at))
+            elsif !child.is_a?(Logical) && !comment?(child) &&
+                !child.is_a?(CORE::HeaderElement) &&
+                !child.is_a?(CORE::FrontmatterBlock)
               block(section, child, at)
             end
           end
@@ -608,9 +684,18 @@ module Metanorma
         end
 
         def add_reference_entries(section, bibliography, path)
+          notes = Array(bibliography.children).select do |child|
+            child.is_a?(CORE::AnnotationBlock) &&
+              child.attr("biblio-after").to_s != ""
+          end
           Array(bibliography.entries).each_with_index do |entry, index|
             track_refid(entry.anchor_name)
-            section.references << bibliography_item(entry, "#{path}/#{index}")
+            append(section, "bibitem", bibliography_item(entry, "#{path}/#{index}"))
+            notes.select do |note|
+              note.attr("biblio-after").to_s == index.to_s
+            end.each_with_index do |note, j|
+              block(section, note, "#{path}/note/#{index}/#{j}")
+            end
           end
         end
 
@@ -738,8 +823,10 @@ module Metanorma
         end
 
         def clause_type(node)
+          heading = attribute_value(node, "heading")
+          title = heading.to_s.empty? ? section_title(node) : heading
           ::Metanorma::Document::ClauseTypes.default.type_for(
-            section_title(node), language: document_language
+            title, language: document_language
           )
         end
 
@@ -748,13 +835,21 @@ module Metanorma
         end
 
         def title_element(text)
-          value = title_text(text)
+          raw = text.to_s
+          value = title_text(raw)
           return nil if value.empty?
 
           title = C::Inline::TitleWithAnnotationElement.new(
             id: "_#{Metanorma::Utils.random_uuid}",
           )
-          title_content(title, value)
+          paragraph = inline_title_paragraph(substitute_attributes(raw))
+          children = paragraph ? Array(paragraph.children) : []
+          if children.empty?
+            title_content(title, value)
+          else
+            inline_content(title, paragraph, "document/title",
+                           children: children)
+          end
           title
         end
 
@@ -847,7 +942,7 @@ module Metanorma
             next unless term_entry?(parent)
 
             name = section_title(parent)
-            anchor = term_anchor(parent, name)
+            anchor = term_anchor(parent, term_name_plain(name))
             register_term_designation(name, anchor, designation: name)
             designation_aliases(node).each do |alias_name|
               register_term_designation(alias_name, anchor, designation: name)
@@ -951,27 +1046,9 @@ module Metanorma
         # the document's `:block-unnumbered:` attribute marks the listing
         # unnumbered.
         def sourcecode_block(parent, node, path)
-          unless Array(node.callouts).empty?
-            unsupported(node, path, "source callouts")
-          end
-          text = node.content || Array(node.lines).join("\n")
-          code = C::AncillaryBlocks::SourcecodeBlock.new(
-            id: id(node, path), lang: node.language,
-          )
-          unless text.nil? || text.empty?
-            code.body = C::AncillaryBlocks::SourcecodeBody.new(text: [text])
-          end
+          code = super
           code.unnumbered = true if unnumbered_block?("sourcecode")
-          code.linenums = "true" if sourcecode_linenums?(node)
-          keep = node.attr("keep-lines-together").to_s
-          code.keep_lines_together = keep unless keep.empty?
-          name = title_text(node.title) if node.title
-          unless name.nil? || name.empty?
-            code.name = C::Inline::NameWithIdElement.new(
-              id: "_#{Metanorma::Utils.random_uuid}", text: name,
-            )
-          end
-          append(parent, "sourcecode", code)
+          code
         end
 
         def unnumbered_block?(kind)
@@ -993,102 +1070,7 @@ module Metanorma
         CELL_BLOCK_STYLES = %w[asciidoc a literal l verse v].freeze
 
         def table(node, path)
-          result = C::Tables::TableBlock.new(
-            id: "_#{Metanorma::Utils.random_uuid}", width: node.width,
-          )
-          result.unnumbered = true if unnumbered_option?(node)
-          klass = node.attr("class").to_s
-          result.class_attr = klass unless klass.empty?
-          result.anchor = node.id if node.id && !node.id.to_s.empty?
-          name = node.title.to_s if node.title
-          unless name.nil? || name.empty?
-            result.name = title_name_element(node.title, "#{path}/name")
-          end
-          unsupported(node, path, "table grid") if node.grid
-          columns = ::Metanorma::Document::Builder::TableColumns.parse(node.cols)
-          if columns.size > 1
-            result.colgroup = C::Tables::ColGroupElement.new(
-              col: columns.map do |column|
-                C::Tables::ColElement.new(
-                  width: ::Metanorma::Document::Builder::TableColumns.width_string(column.percentage),
-                )
-              end,
-            )
-          end
-          thead = nil
-          tbody = C::Tables::TableBodySection.new
-          tfoot = nil
-          with_footnote_scope(Object.new) do
-            Array(node.rows).each_with_index do |row, i|
-              row_style = row.attr("tr-style").to_s
-              tr = C::Tables::TextTableRow.new(
-                id: "_#{Metanorma::Utils.random_uuid}",
-                style: (row_style.empty? ? nil : row_style),
-              )
-              row_header = row.header
-              row_footer = row.attr("footer").to_s == "true"
-              Array(row.cells).each_with_index do |cell, j|
-                header = cell.header || row_header || cell.style == "h"
-                cell_klass = header ? C::Tables::HeaderTableCell : C::Tables::TextTableCell
-                cell_style = cell.attr("td-style").to_s
-                td = cell_klass.new(
-                  id: "_#{Metanorma::Utils.random_uuid}",
-                  colspan: cell.colspan, rowspan: cell.rowspan,
-                  align: cell.alignment || "left",
-                  valign: cell.vertical_alignment || "top",
-                  style: (cell_style.empty? ? nil : cell_style),
-                )
-                table_cell_content(td, cell, "#{path}/#{i}/#{j}",
-                                   header: header)
-                append(tr, header ? "th" : "td", td)
-              end
-              if row_header
-                thead ||= C::Tables::TableHeadSection.new
-                append(thead, "tr", tr)
-              elsif row_footer
-                tfoot ||= C::Tables::TableFootSection.new
-                append(tfoot, "tr", tr)
-              else
-                append(tbody, "tr", tr)
-              end
-            end
-          end
-          result.thead = thead if thead
-          result.tbody = tbody
-          result.tfoot = tfoot if tfoot
-          result
-        end
-
-        def table_cell_content(td, cell, path, header: false)
-          children = Array(cell.children)
-          block_style = CELL_BLOCK_STYLES.include?(cell.style.to_s) &&
-            children.any? { |c| !inline_child?(c) }
-          if block_style
-            paragraph_inlines = []
-            children.each_with_index do |child, index|
-              if inline_child?(child)
-                paragraph_inlines << child
-              else
-                unless paragraph_inlines.empty?
-                  append(td, "p",
-                         paragraph(cell, "#{path}/p", authored: false,
-                                                     children: paragraph_inlines))
-                  paragraph_inlines = []
-                end
-                block(td, child, "#{path}/#{index}")
-              end
-            end
-            unless paragraph_inlines.empty?
-              append(td, "p",
-                     paragraph(cell, "#{path}/p", authored: false,
-                                                 children: paragraph_inlines))
-            end
-          elsif header
-            inline_content(td, cell, path)
-          else
-            append(td, "p",
-                   paragraph(cell, "#{path}/p", authored: false))
-          end
+          super
         end
 
         # A note keeps the shared NoteBlock; the other AsciiDoc annotation

@@ -113,15 +113,20 @@ module Metanorma
               return [] if content.empty?
 
               [B::Docidentifier.new(type: metadata_id_primary_type,
-                                    content: content,
+                                    content: format_identifier(content),
                                     primary: true)]
             elsif attr("docnumber")
               [B::Docidentifier.new(type: metadata_id_primary_type,
-                                    content: primary_identifier,
+                                    content: format_identifier(primary_identifier),
                                     primary: true)]
             else
               []
             end
+          end
+
+          def format_identifier(content)
+            ::Metanorma::Document::Builder::Source::AsciiDoc
+              .replacements(content.to_s).strip
           end
 
           def render_identifier_template(value)
