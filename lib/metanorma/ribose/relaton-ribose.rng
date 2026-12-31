@@ -14,16 +14,4 @@
       </choice>
     </define>
   </include>
-  <define name="BibDataExtensionType" combine="interleave">
-    <optional>
-      <ref name="security">
-        <a:documentation>Security level classification. For example, "confidential", "client confidential"</a:documentation>
-      </ref>
-    </optional>
-  </define>
-  <define name="security">
-    <element name="security">
-      <text/>
-    </element>
-  </define>
 </grammar>
