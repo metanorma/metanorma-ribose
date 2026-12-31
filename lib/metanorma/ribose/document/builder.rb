@@ -267,7 +267,9 @@ module Metanorma
         end
 
         def build_term_definition(blocks, path)
-          verbal = T::VerbalExpression.new
+          verbal = T::VerbalExpression.new(
+            id: "_#{Metanorma::Utils.random_uuid}",
+          )
           blocks.each_with_index do |child, index|
             if child.is_a?(CORE::ParagraphBlock)
               append(verbal, "p", paragraph(child, "#{path}/definition/#{index}"))
@@ -275,7 +277,10 @@ module Metanorma
               block(verbal, child, "#{path}/definition/#{index}")
             end
           end
-          T::TermDefinition.new(verbalexpression: verbal)
+          T::TermDefinition.new(
+            id: "_#{Metanorma::Utils.random_uuid}",
+            verbalexpression: verbal,
+          )
         end
 
         def add_term_examples(term, logical, path)
@@ -539,9 +544,7 @@ module Metanorma
 
         def bibitem_citeas(bibitemid)
           item = bibitems[bibitemid.to_s] or return nil
-          identifier = Array(item.docidentifier).find(&:primary) ||
-            Array(item.docidentifier).first
-          formatted_citeas_identifier(identifier)
+          formatted_citeas_identifier(citeas_identifier(item))
         end
 
         def bibliography_identifier(code, type = "Ribose")
@@ -963,7 +966,9 @@ module Metanorma
           rendered = ::Liquid::Template.parse(
             File.read(path, encoding: "UTF-8"),
           ).render(boilerplate_template_vars(root))
-          root.boilerplate = boilerplate_model(rendered)
+          root.boilerplate = with_smartquotes_disabled do
+            boilerplate_model(rendered)
+          end
         end
 
         # The flavor's boilerplate authority file (`:boilerplate-authority:`,
@@ -1019,11 +1024,32 @@ module Metanorma
           boilerplate
         end
 
+        BOILERPLATE_CONTENT_ATTRIBUTES = %i[
+          title paragraphs unordered_lists ordered_lists tables figures
+          svgmaps imagemaps columnbreaks formulas examples notes admonitions
+          sourcecode_blocks quote_blocks definition_lists toc_blocks
+          term_sources sources literal_blocks fmt_footnote_containers
+          passthrough subsection
+        ].freeze
+        private_constant :BOILERPLATE_CONTENT_ATTRIBUTES
+
         def boilerplate_statement_empty?(statement)
-          statement.class.attributes.keys.all? do |name|
-            value = statement.public_send(name)
-            value.nil? || (value.is_a?(Array) && value.empty?) ||
-              value.to_s.empty?
+          BOILERPLATE_CONTENT_ATTRIBUTES.all? do |name|
+            boilerplate_content_empty?(statement.public_send(name))
+          end
+        end
+
+        def boilerplate_content_empty?(value)
+          case value
+          when nil then true
+          when Array
+            value.all? { |item| boilerplate_content_empty?(item) }
+          when String
+            value.strip.empty?
+          when S::ContentSection
+            boilerplate_statement_empty?(value)
+          else
+            false
           end
         end
 
