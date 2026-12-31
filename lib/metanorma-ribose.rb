@@ -1,4 +1,3 @@
-require "asciidoctor" unless defined? Asciidoctor::Converter
 require_relative "metanorma/ribose/converter"
 require_relative "metanorma/ribose/cleanup"
 require_relative "metanorma/ribose/validate"
