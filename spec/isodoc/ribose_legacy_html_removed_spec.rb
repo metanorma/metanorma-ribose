@@ -31,6 +31,6 @@ RSpec.describe "removed legacy IsoDoc HTML and Word stack" do
 
   it "no longer defines the legacy HTML and Word converters" do
     expect([defined?(IsoDoc::HtmlConvert), defined?(IsoDoc::WordConvert),
-            defined?(IsoDoc::Ribose::WordConvert)]).to all(be_nil)
+            defined?(Metanorma::Ribose::Presentation::WordConvert)]).to all(be_nil)
   end
 end

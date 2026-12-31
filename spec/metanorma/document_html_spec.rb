@@ -19,7 +19,7 @@ RSpec.describe "Ribose through the document HTML engine" do
       Ribose scope paragraph.
     INPUT
     xml = Asciidoctor.convert(input, *OPTIONS)
-    IsoDoc::Ribose::PresentationXMLConvert.new(presxml_options)
+    Metanorma::Ribose::Presentation::XMLConvert.new(presxml_options)
       .convert("test", xml, true)
   end
 

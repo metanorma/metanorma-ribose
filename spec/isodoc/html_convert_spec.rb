@@ -5,9 +5,9 @@ logoloc = File.join(
   "lib", "metanorma", "ribose"
 )
 
-RSpec.describe IsoDoc::Ribose do
+RSpec.describe Metanorma::Ribose do
   it "processes default metadata" do
-    csdc = IsoDoc::Ribose::XrefHost.new({})
+    csdc = Metanorma::Ribose::Presentation::XrefHost.new({})
     input = <<~INPUT
             <rsd-standard xmlns="https://open.ribose.com/standards/rsd">
             <bibdata type="standard">
@@ -554,7 +554,7 @@ RSpec.describe IsoDoc::Ribose do
       </rsd-standard>
     OUTPUT
 
-    pres_output = IsoDoc::Ribose::PresentationXMLConvert.new(presxml_options)
+    pres_output = Metanorma::Ribose::Presentation::XMLConvert.new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(pres_output))
       .to be_xml_equivalent_to presxml
@@ -604,7 +604,7 @@ RSpec.describe IsoDoc::Ribose do
          </preface>
       </rsd-standard>
     OUTPUT
-    pres_output = IsoDoc::Ribose::PresentationXMLConvert.new(presxml_options)
+    pres_output = Metanorma::Ribose::Presentation::XMLConvert.new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(pres_output))
       .to be_xml_equivalent_to presxml
@@ -848,7 +848,7 @@ RSpec.describe IsoDoc::Ribose do
          </p>
       </foreword>
     OUTPUT
-    expect(strip_guid(Nokogiri::XML(IsoDoc::Ribose::PresentationXMLConvert.new(presxml_options)
+    expect(strip_guid(Nokogiri::XML(Metanorma::Ribose::Presentation::XMLConvert.new(presxml_options)
     .convert("test", input, true))
       .at("//xmlns:foreword").to_xml))
       .to be_xml_equivalent_to output
@@ -1008,7 +1008,7 @@ RSpec.describe IsoDoc::Ribose do
       </ogc-standard>
     INPUT
 
-    pres_output = IsoDoc::Ribose::PresentationXMLConvert.new(presxml_options)
+    pres_output = Metanorma::Ribose::Presentation::XMLConvert.new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(pres_output
      .sub(%r{<localized-strings>.*</localized-strings>}m, "")))
@@ -1103,7 +1103,7 @@ RSpec.describe IsoDoc::Ribose do
          </preface>
       </iso-standard>
     INPUT
-    pres_output = IsoDoc::Ribose::PresentationXMLConvert.new(presxml_options)
+    pres_output = Metanorma::Ribose::Presentation::XMLConvert.new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(pres_output
      .sub(%r{<localized-strings>.*</localized-strings>}m, "")))
@@ -1220,7 +1220,7 @@ RSpec.describe IsoDoc::Ribose do
          </preface>
       </iso-standard>
     INPUT
-    pres_output = IsoDoc::Ribose::PresentationXMLConvert.new(presxml_options)
+    pres_output = Metanorma::Ribose::Presentation::XMLConvert.new(presxml_options)
       .convert("test", input, true)
     expect(strip_guid(pres_output
      .sub(%r{<localized-strings>.*</localized-strings>}m, "")))
@@ -1242,7 +1242,7 @@ RSpec.describe IsoDoc::Ribose do
         </sections>
       </rsd-standard>
     INPUT
-    pres = IsoDoc::Ribose::PresentationXMLConvert.new(presxml_options)
+    pres = Metanorma::Ribose::Presentation::XMLConvert.new(presxml_options)
       .convert("test", input, true)
     para = Nokogiri::XML(pres).tap(&:remove_namespaces!).at("//p[@id='P']")
     # subclause prefix stays blank (bare number) by default, but xrefstyle=full

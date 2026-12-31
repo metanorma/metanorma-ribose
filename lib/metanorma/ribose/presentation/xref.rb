@@ -1,11 +1,12 @@
 require "metanorma-generic"
 
-module IsoDoc
+module Metanorma
   module Ribose
-    class Counter < IsoDoc::XrefGen::Counter
+    module Presentation
+    class Counter < Metanorma::Presentation::XrefGen::Counter
     end
 
-    class Xref < IsoDoc::Generic::Xref
+    class Xref < Metanorma::Generic::Xref
       def initial_anchor_names(doc)
         super
         if blank?(@parse_settings) || @parse_settings[:clauses]
@@ -57,4 +58,5 @@ module IsoDoc
       end
     end
   end
+end
 end

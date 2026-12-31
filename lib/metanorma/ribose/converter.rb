@@ -36,7 +36,7 @@ module Metanorma
       end
 
       def presentation_xml_converter(node)
-        IsoDoc::Ribose::PresentationXMLConvert
+        Metanorma::Ribose::Presentation::XMLConvert
           .new(html_extract_attributes(node)
           .merge(output_formats: ::Metanorma::Ribose::Processor.new.output_formats))
       end
@@ -55,7 +55,7 @@ module Metanorma
 
       def pdf_converter(node)
         node.attr("no-pdf") and return nil
-        IsoDoc::Ribose::PdfConvert.new(pdf_extract_attributes(node))
+        Metanorma::Ribose::PdfConvert.new(pdf_extract_attributes(node))
       end
 
       # Asciidoctor's own outputs step asks for a Word converter and names a

@@ -1,11 +1,12 @@
-require "isodoc"
-require "isodoc/generic/init"
+require "metanorma/presentation"
+require "metanorma/generic/init"
 require_relative "base_convert"
 require_relative "metadata"
 require_relative "xref"
 
-module IsoDoc
+module Metanorma
   module Ribose
+    module Presentation
     module Init
       def metadata_init(lang, script, locale, labels)
         @meta = Metadata.new(lang, script, locale, labels)
@@ -25,9 +26,10 @@ module IsoDoc
     end
 
     # Xref host: Ribose converter behaviour without an output-format stack
-    class XrefHost < IsoDoc::Generic::XrefHost
+    class XrefHost < Metanorma::Generic::XrefHost
       include BaseConvert
       include Init
     end
   end
+end
 end

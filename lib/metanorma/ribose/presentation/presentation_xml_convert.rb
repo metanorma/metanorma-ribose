@@ -1,10 +1,14 @@
 require_relative "init"
-require "isodoc"
+require "metanorma/presentation"
 require "metanorma-generic"
 
-module IsoDoc
+module Metanorma
   module Ribose
-    class PresentationXMLConvert < IsoDoc::Generic::PresentationXMLConvert
+    module Presentation
+    class XMLConvert < Metanorma::Generic::PresentationXMLConvert
+      def presentation_xml_converter
+        self.class.new(language: @lang, script: @script)
+      end
       def annex_delim(_elem)
         "<br/><br/>"
       end
@@ -46,4 +50,5 @@ module IsoDoc
       include Init
     end
   end
+end
 end
