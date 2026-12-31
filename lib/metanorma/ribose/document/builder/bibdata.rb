@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "date"
+require "liquid"
 require "metanorma/document"
 
 module Metanorma
@@ -29,6 +30,8 @@ module Metanorma
               type: "standard",
               title: titles,
               docidentifier: identifiers,
+              docnumber: docnumber,
+              date: dates,
               contributor: contributors,
               edition: edition,
               version: version,
@@ -69,13 +72,14 @@ module Metanorma
             title = attr("title")
             unless title.nil? || title.empty?
               add_title(list, title, language, "main") unless attr("title-#{language}")
-            else
+            end
+            title_attributes(list, language)
+            if list.empty?
               document_title = @document&.title
               unless document_title.nil? || document_title.to_s.empty?
                 add_title(list, document_title, language, "main")
               end
             end
-            title_attributes(list, language)
             list
           end
 
@@ -104,9 +108,12 @@ module Metanorma
           # ---- identifiers ---------------------------------------------------
 
           def identifiers
-            if attr("docidentifier")
+            if (value = attr("docidentifier"))
+              content = render_identifier_template(value.to_s).strip
+              return [] if content.empty?
+
               [B::Docidentifier.new(type: metadata_id_primary_type,
-                                    content: attr("docidentifier"),
+                                    content: content,
                                     primary: true)]
             elsif attr("docnumber")
               [B::Docidentifier.new(type: metadata_id_primary_type,
@@ -115,6 +122,75 @@ module Metanorma
             else
               []
             end
+          end
+
+          def render_identifier_template(value)
+            return value unless value.include?("{{") || value.include?("{%")
+
+            ::Liquid::Template.parse(value).render(identifier_template_context)
+          end
+
+          def identifier_template_context
+            context = {}
+            if @node
+              @node.attributes.keys.each do |key|
+                context[key.to_s.tr("-", "_")] = presence(attr(key))
+              end
+            end
+            context["doctype_abbr"] = presence(doctype_abbreviation)
+            context["docnumeric"] = presence(docnumber)
+            context["edition"] = presence(attr("edition"))
+            context["draft"] = presence(version&.content)
+            context["bibdata"] = {
+              "status" => {
+                "stage" => {
+                  "abbreviation" => presence(attr("docstage-abbrev")),
+                },
+              },
+            }
+            empty_strings_to_nil(context)
+          end
+
+          def empty_strings_to_nil(value)
+            case value
+            when Hash
+              value.transform_values { |v| empty_strings_to_nil(v) }
+            when Array
+              value.map { |v| empty_strings_to_nil(v) }
+            when String
+              value.empty? ? nil : value
+            else
+              value
+            end
+          end
+
+          def docnumber
+            presence(attr("docnumber"))
+          end
+
+          def dates
+            list = []
+            %w(published accessed created implemented obsoleted confirmed
+               updated corrected issued circulated unchanged received
+               vote-started vote-ended announced).each do |type|
+              add_date(list, type, attr("#{type}-date"))
+            end
+            if @node
+              @node.attributes.keys.each do |key|
+                next unless key.to_s == "date" || /^date_\d+$/.match?(key.to_s)
+
+                type, date = attr(key).to_s.split(" ", 2)
+                add_date(list, type, date) if type && date
+              end
+            end
+            add_date(list, "updated", attr("revdate"))
+            list
+          end
+
+          def add_date(list, type, value)
+            return if value.nil? || value.to_s.empty?
+
+            list << B::Date.new(type: type, at: value.to_s)
           end
 
           def primary_identifier

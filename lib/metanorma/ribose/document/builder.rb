@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "liquid"
+require "yaml"
 require "metanorma/document"
 require "metanorma/standoc"
 
@@ -27,7 +28,22 @@ module Metanorma
         def build_body(root, body)
           root.annex ||= []
 
-          entries = logical_tree(body)
+          add_preamble(root, body)
+          nodes = Array(body).reject { |node| node.is_a?(CORE::PreambleElement) }
+          entries = logical_tree(nodes)
+          first_section = entries.index { |entry| entry.is_a?(Logical) }
+          prelude = first_section ? entries[0...first_section] : entries
+          leading = prelude.reject do |node|
+            node.is_a?(CORE::Bibliography) ||
+              node.is_a?(CORE::BibliographyEntry) ||
+              node.is_a?(CORE::HeaderElement) ||
+              node.is_a?(CORE::FrontmatterBlock) || comment?(node)
+          end
+          unless leading.empty?
+            leading_ids = leading.map(&:object_id)
+            entries = entries.reject { |entry| leading_ids.include?(entry.object_id) }
+            add_preamble_blocks(root, leading)
+          end
           prefetch_bibliography(entries)
           entries.each_with_index do |entry, index|
             at = "document/#{index}"
@@ -114,6 +130,65 @@ module Metanorma
             build_content_section(logical, path, obligation: "informative")
         end
 
+        # A document preamble before the first section is the legacy
+        # <preface><foreword>: its first block's block title is superseded by
+        # the flavor's foreword label (section_names cleanup).
+        def add_preamble(root, body)
+          preambles = Array(body).select do |node|
+            node.is_a?(CORE::PreambleElement)
+          end
+          return if preambles.empty?
+
+          children = preambles.flat_map do |node|
+            list = Array(node.children)
+            if list.empty? && !node.content.to_s.empty?
+              list = [CORE::ParagraphBlock.new(id: node.id,
+                                               content: node.content)]
+            end
+            list
+          end
+          add_preamble_blocks(root, children)
+        end
+
+        def add_preamble_blocks(root, children, path = "document/preamble")
+          children = Array(children).reject { |child| comment?(child) }
+          return if children.empty?
+
+          foreword = S::ContentSection.new(
+            id: "_#{Metanorma::Utils.random_uuid}", obligation: "informative",
+          )
+          label = document_label("foreword")
+          unless label.nil? || label.empty?
+            foreword.title = title_element(label)
+          end
+          children.each_with_index do |child, index|
+            block(foreword, child, "#{path}/#{index}")
+          end
+          root.preface ||= S::Preface.new
+          root.preface.foreword = foreword
+        end
+
+        def document_label(key, language = nil)
+          value = custom_i18n_label(key)
+          return value unless value.nil?
+
+          super
+        end
+
+        def custom_i18n_label(key)
+          path = @node&.attr("i18nyaml").to_s
+          return nil if path.empty?
+
+          @custom_i18n ||= begin
+            full = File.expand_path(path, @node&.attr("docdir") || Dir.pwd)
+            File.file?(full) ? (YAML.safe_load_file(full, aliases: true) || {}) : {}
+          rescue StandardError
+            {}
+          end
+          value = @custom_i18n[key.to_s]
+          value.is_a?(String) ? value.strip : nil
+        end
+
         def add_annex(root, logical, path)
           annex = S::AnnexSection.new(id: "_#{Metanorma::Utils.random_uuid}")
           annex.anchor = authored_anchor(logical.node) if authored_anchor(logical.node)
@@ -126,6 +201,10 @@ module Metanorma
         end
 
         def add_terms_clause(root, logical, path)
+          if terms_entries?(logical)
+            return add_terms_entries(root, logical, path)
+          end
+
           clause = S::ClauseSection.new(
             id: "_#{Metanorma::Utils.random_uuid}",
             type: "terms",
@@ -145,6 +224,61 @@ module Metanorma
             end
           end
           append(root.sections, "clause", clause)
+        end
+
+        def terms_entries?(logical)
+          Array(logical.children).any? do |child|
+            child.is_a?(Logical) && term_entry?(child.node)
+          end
+        end
+
+        def add_terms_entries(root, logical, path)
+          terms = S::TermsSection.new(
+            id: "_#{Metanorma::Utils.random_uuid}",
+            obligation: attribute_value(logical.node, "obligation") ||
+              "normative",
+          )
+          terms.anchor = authored_anchor(logical.node) if authored_anchor(logical.node)
+          label = document_label("termsdef")
+          heading = label.nil? || label.empty? ? logical.node.title : label
+          terms.title = title_element(heading)
+          register_terms(logical)
+          insert_terms_boilerplate(terms)
+          logical.children.each_with_index do |child, index|
+            at = "#{path}/#{index}"
+            if child.is_a?(Logical)
+              append(terms, "term", build_term(child, at))
+            elsif child.is_a?(CORE::Bibliography)
+              add_references_to(terms, child, normative: false, path: at)
+            elsif !comment?(child)
+              block(terms, child, at)
+            end
+          end
+          append(root.sections, "terms", terms)
+        end
+
+        def insert_terms_boilerplate(terms)
+          return if @terms_boilerplate_done
+
+          @terms_boilerplate_done = true
+          [
+            document_label("internal_terms_boilerplate"),
+            document_label("term_def_boilerplate"),
+          ].each_with_index do |text, index|
+            next if text.nil? || text.empty?
+
+            snippet_blocks(text).each_with_index do |block_node, i|
+              block(terms, block_node,
+                    "document/terms/boilerplate/#{index}/#{i}")
+            end
+          end
+        end
+
+        def snippet_blocks(text)
+          core = ::Metanorma::Document::Builder::Source.parse(
+            text, format: :asciidoc, resolve_includes: false,
+          )
+          Array(core.children)
         end
 
         def add_terms_child(clause, logical, path)
@@ -733,6 +867,7 @@ module Metanorma
         def term_entry?(node)
           style = attribute_value(node, "style")
           return false if %w[.nonterm .terms .boilerplate].include?(style)
+          return false if definitions_title?(node)
 
           type = clause_type(node)
           !%w[terms definitions].include?(type&.type)
@@ -865,11 +1000,9 @@ module Metanorma
           klass = node.attr("class").to_s
           result.class_attr = klass unless klass.empty?
           result.anchor = node.id if node.id && !node.id.to_s.empty?
-          name = title_text(node.title) if node.title
+          name = node.title.to_s if node.title
           unless name.nil? || name.empty?
-            result.name = C::Inline::NameWithIdElement.new(
-              id: "_#{Metanorma::Utils.random_uuid}", text: name,
-            )
+            result.name = title_name_element(node.title, "#{path}/name")
           end
           unsupported(node, path, "table grid") if node.grid
           columns = ::Metanorma::Document::Builder::TableColumns.parse(node.cols)
@@ -1057,7 +1190,10 @@ module Metanorma
             next unless boilerplate.class.attributes.key?(attr_name)
 
             statement = boilerplate_statement(node, "document/boilerplate/#{index}")
-            next if boilerplate_statement_empty?(statement)
+            if boilerplate_statement_empty?(statement) &&
+                element != "license-statement"
+              next
+            end
 
             append(boilerplate, element, statement)
           end
