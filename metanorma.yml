@@ -13,7 +13,7 @@ html_normalfontsize: "15px"
 html_footnotefontsize: "0.9em"
 html_monospacefontsize: "0.8em"
 boilerplate: lib/metanorma/ribose/boilerplate.adoc
-pdf_stylesheet: lib/isodoc/ribose/ribose.standard.xsl
+pdf_stylesheet: lib/metanorma/ribose/xsl/ribose.standard.xsl
 docid_template: "{% if doctype_abbr %}{{ doctype_abbr }} {%endif%}{{ docnumeric }}{% if stageabbr %}({{ stageabbr }}){%endif%}"
 published_stages:
   - published
