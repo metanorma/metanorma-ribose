@@ -827,6 +827,9 @@ module Metanorma
             code.body = C::AncillaryBlocks::SourcecodeBody.new(text: [text])
           end
           code.unnumbered = true if unnumbered_block?("sourcecode")
+          code.linenums = "true" if sourcecode_linenums?(node)
+          keep = node.attr("keep-lines-together").to_s
+          code.keep_lines_together = keep unless keep.empty?
           name = title_text(node.title) if node.title
           unless name.nil? || name.empty?
             code.name = C::Inline::NameWithIdElement.new(
@@ -841,6 +844,14 @@ module Metanorma
           value.split(/[,\s]+/).include?(kind)
         end
 
+        def sourcecode_linenums?(node)
+          return true if @node&.attr("source-linenums-option") == "true"
+
+          Array(node.element_attributes).any? do |attribute|
+            attribute.value.to_s.split(/[,\s]+/).include?("linenums")
+          end
+        end
+
         # A table whose cells accept the AsciiDoc block and formatting cell
         # styles (`a|`, `s|`, `e|`, ...), building the blocks inside an
         # AsciiDoc cell and the inline content otherwise.
@@ -848,8 +859,11 @@ module Metanorma
 
         def table(node, path)
           result = C::Tables::TableBlock.new(
-            id: "_#{Metanorma::Utils.random_uuid}"
+            id: "_#{Metanorma::Utils.random_uuid}", width: node.width,
           )
+          result.unnumbered = true if unnumbered_option?(node)
+          klass = node.attr("class").to_s
+          result.class_attr = klass unless klass.empty?
           result.anchor = node.id if node.id && !node.id.to_s.empty?
           name = title_text(node.title) if node.title
           unless name.nil? || name.empty?
@@ -858,32 +872,57 @@ module Metanorma
             )
           end
           unsupported(node, path, "table grid") if node.grid
-          thead = C::Tables::TableHeadSection.new
+          columns = ::Metanorma::Document::Builder::TableColumns.parse(node.cols)
+          if columns.size > 1
+            result.colgroup = C::Tables::ColGroupElement.new(
+              col: columns.map do |column|
+                C::Tables::ColElement.new(
+                  width: ::Metanorma::Document::Builder::TableColumns.width_string(column.percentage),
+                )
+              end,
+            )
+          end
+          thead = nil
           tbody = C::Tables::TableBodySection.new
+          tfoot = nil
           with_footnote_scope(Object.new) do
             Array(node.rows).each_with_index do |row, i|
-              target = row.header ? thead : tbody
+              row_style = row.attr("tr-style").to_s
               tr = C::Tables::TextTableRow.new(
-                id: "_#{Metanorma::Utils.random_uuid}"
+                id: "_#{Metanorma::Utils.random_uuid}",
+                style: (row_style.empty? ? nil : row_style),
               )
+              row_header = row.header
+              row_footer = row.attr("footer").to_s == "true"
               Array(row.cells).each_with_index do |cell, j|
-                header = cell.header || row.header
-                klass = header ? C::Tables::HeaderTableCell : C::Tables::TextTableCell
-                td = klass.new(
+                header = cell.header || row_header || cell.style == "h"
+                cell_klass = header ? C::Tables::HeaderTableCell : C::Tables::TextTableCell
+                cell_style = cell.attr("td-style").to_s
+                td = cell_klass.new(
                   id: "_#{Metanorma::Utils.random_uuid}",
                   colspan: cell.colspan, rowspan: cell.rowspan,
                   align: cell.alignment || "left",
                   valign: cell.vertical_alignment || "top",
+                  style: (cell_style.empty? ? nil : cell_style),
                 )
                 table_cell_content(td, cell, "#{path}/#{i}/#{j}",
                                    header: header)
                 append(tr, header ? "th" : "td", td)
               end
-              append(target, "tr", tr)
+              if row_header
+                thead ||= C::Tables::TableHeadSection.new
+                append(thead, "tr", tr)
+              elsif row_footer
+                tfoot ||= C::Tables::TableFootSection.new
+                append(tfoot, "tr", tr)
+              else
+                append(tbody, "tr", tr)
+              end
             end
           end
-          result.thead = thead unless Array(thead.tr).empty?
+          result.thead = thead if thead
           result.tbody = tbody
+          result.tfoot = tfoot if tfoot
           result
         end
 
@@ -925,6 +964,7 @@ module Metanorma
           type = node.annotation_type.to_s.downcase
           return super if type == "note"
 
+          type = "editorial" if type == "editor"
           inlines, blocks = Array(node.children).partition do |child|
             inline_child?(child)
           end
