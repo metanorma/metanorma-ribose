@@ -2,7 +2,7 @@ require "spec_helper"
 
 logoloc = File.join(
   File.expand_path(File.join(File.dirname(__FILE__), "..", "..")),
-  "lib", "isodoc", "ribose", "html"
+  "lib", "metanorma", "ribose"
 )
 
 RSpec.describe IsoDoc::Ribose do
