@@ -1,4 +1,4 @@
-require "isodoc"
+require "metanorma/output"
 require_relative "presentation/init"
 
 module Metanorma
