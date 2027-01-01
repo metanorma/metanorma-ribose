@@ -9,6 +9,7 @@ gemspec
 # Metanorma::Docx is not in a metanorma release yet (metanorma/metanorma#1930)
 gem "metanorma", github: "metanorma/metanorma", branch: "main"
 gem "kaleidl", "~> 0.1" # LADL label-style profile engine (metanorma-document#215 item 5)
+gem "nokogiri", group: :test
 
 group :development, :test do
   gem "rubocop-rake"
