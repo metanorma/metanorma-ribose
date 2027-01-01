@@ -1,24 +1,15 @@
-// ISO/IEC Label Style Definition in LutaML
-// Based on LADL specification in document.adoc
-
-// Main label style instance for ISO/IEC
+// Ribose Label Style Definition in LutaML
 instance RiboseLabelStyle < LabelStyle {
   name = "Ribose Label Style"
   definition {
-    The Ribose label style inherits the Ribose labeling conventions
-    * the ISO/IEC Directives, Part 2 as realized by the shared engine defaults
-    * the ISO House Style.
-
-    This style defines the labeling scheme used by Ribose deliverables.
+    Numbering and cross-reference labels for Ribose deliverables.
   }
 
   // References to all labellers defined in this style
 
-  // EXTRACTION GAPS (engine/profile support needed):
-  // * Ribose vocabulary names clauses "Section" (xref labelled_autonum @labels["section"]) — global cross-reference templates use the Section form
-
   labellers = [
     "id:clause_labeller",
+    "id:section_labeller",
     "id:subclause_labeller",
     "id:annex_labeller",
     "id:annex_clause_labeller",
@@ -26,6 +17,7 @@ instance RiboseLabelStyle < LabelStyle {
     "id:annex_note_labeller",
     "id:annex_example_labeller",
     "id:subclause_note_labeller",
+    "id:termnote_labeller",
     "id:subclause_example_labeller",
     "id:figure_labeller",
     "id:annex_figure_labeller",
@@ -39,10 +31,13 @@ instance RiboseLabelStyle < LabelStyle {
     "id:list_labeller",
     "id:annex_list_labeller",
     "id:unordered_list_item_labeller",
+    "id:unordered_list_item_level2_labeller",
+    "id:unordered_list_item_level3_labeller",
     "id:ordered_list_item_level1_labeller",
     "id:ordered_list_item_level2_labeller",
     "id:ordered_list_item_level3_labeller",
-    "id:ordered_list_item_level4_labeller"
+    "id:ordered_list_item_level4_labeller",
+    "id:ordered_list_item_level5_labeller"
   ]
 
   // References to all sequences used in this style
@@ -50,13 +45,15 @@ instance RiboseLabelStyle < LabelStyle {
     DecimalNumericSequence,
     AlphaLowerNumericSequence,
     AlphaUpperNumericSequence,
-    RomanLowerNumericSequence
+    RomanLowerNumericSequence,
+    RomanUpperNumericSequence
   ]
 
   // References to all templates used in this style
   templates = [
     ClauseLabelTemplate,
     ClauseGlobalLabelTemplate,
+    SectionLabelTemplate,
     SubclauseLabelTemplate,
     SubclauseGlobalLabelTemplate,
     AnnexLabelTemplate,
@@ -79,6 +76,8 @@ instance RiboseLabelStyle < LabelStyle {
     NoteMultipleLabelTemplate,
     NoteSingleGlobalLabelTemplate,
     NoteMultipleGlobalLabelTemplate,
+    TermNoteLabelTemplate,
+    TermNoteGlobalLabelTemplate,
     ExampleSingleLabelTemplate,
     ExampleMultipleLabelTemplate,
     ExampleSingleGlobalLabelTemplate,
@@ -92,10 +91,13 @@ instance RiboseLabelStyle < LabelStyle {
     AnnexListLabelTemplate,
     AnnexListGlobalLabelTemplate,
     UnorderedListItemLabelTemplate,
+    UnorderedListItemLevel2LabelTemplate,
+    UnorderedListItemLevel3LabelTemplate,
     OrderedListItemLevel1LabelTemplate,
     OrderedListItemLevel2LabelTemplate,
     OrderedListItemLevel3LabelTemplate,
-    OrderedListItemLevel4LabelTemplate
+    OrderedListItemLevel4LabelTemplate,
+    OrderedListItemLevel5LabelTemplate
   ]
 
   // References to all contexts used in this style
@@ -112,7 +114,7 @@ instance RiboseLabelStyle < LabelStyle {
 // Define the document context
 instance DocumentContext < LabelContext {
   name = "document"
-  definition "Top-level document context for ISO/IEC documents"
+  definition "Top-level document context for Ribose documents"
 }
 
 // Clause labeling
@@ -147,6 +149,22 @@ instance ClauseLabeller < Labeller {
   template = ClauseLabelTemplate
   global_template = ClauseGlobalLabelTemplate
   definition "Labeller for clauses in the main document"
+}
+
+// A typed section uses the number assigned in the ordinary clause hierarchy.
+instance SectionLabelTemplate < LabelTemplate {
+  pattern = "{section} %n"
+  definition "Caption and reference of a clause with type section"
+}
+
+instance SectionLabeller < Labeller {
+  id = "section_labeller"
+  sequence = DecimalNumericSequence
+  context = DocumentContext
+  type = "section"
+  template = SectionLabelTemplate
+  global_template = SectionLabelTemplate
+  definition "Display a section using its assigned clause number"
 }
 
 // Subclause templates
@@ -394,12 +412,12 @@ instance NoteMultipleLabelTemplate < LabelTemplate {
 }
 
 instance NoteSingleGlobalLabelTemplate < LabelTemplate {
-  pattern = "%parent, {note}"
+  pattern = "{note_xref}"
   definition "Template for global single note references"
 }
 
 instance NoteMultipleGlobalLabelTemplate < LabelTemplate {
-  pattern = "%parent, {note} %n"
+  pattern = "{note_xref} %n"
   definition "Template for global multiple note references"
   condition = {
     type = "element_count_gt"
@@ -431,6 +449,27 @@ instance SubclauseNoteLabeller < Labeller {
   definition "Labeller for notes within subclauses (counter restarts per subclause)"
 }
 
+// A note to entry retains its number even when it is the only one.
+instance TermNoteLabelTemplate < LabelTemplate {
+  pattern = "{note_xref} %n to entry"
+  definition "Caption of a note to a term entry"
+}
+
+instance TermNoteGlobalLabelTemplate < LabelTemplate {
+  pattern = "{note_xref} %n"
+  definition "Cross-reference to a note to a term entry"
+}
+
+instance TermNoteLabeller < Labeller {
+  id = "termnote_labeller"
+  sequence = DecimalNumericSequence
+  context = SubclauseContext
+  type = "termnote"
+  template = TermNoteLabelTemplate
+  global_template = TermNoteGlobalLabelTemplate
+  definition "Notes numbered independently within each term entry"
+}
+
 // Example labeling
 instance ExampleSingleLabelTemplate < LabelTemplate {
   pattern = "{example}"
@@ -447,12 +486,12 @@ instance ExampleMultipleLabelTemplate < LabelTemplate {
 }
 
 instance ExampleSingleGlobalLabelTemplate < LabelTemplate {
-  pattern = "%parent, EXAMPLE"
+  pattern = "{example_xref}"
   definition "Template for global single example references"
 }
 
 instance ExampleMultipleGlobalLabelTemplate < LabelTemplate {
-  pattern = "%parent, EXAMPLE %n"
+  pattern = "{example_xref} %n"
   definition "Template for global multiple example references"
   condition = {
     type = "element_count_gt"
@@ -572,10 +611,10 @@ instance AnnexListLabeller < Labeller {
   definition "Labeller for lists in annexes"
 }
 
-// List item labeling - unordered
+// Unordered markers repeat every three levels, counting mixed lists.
 instance UnorderedListItemLabelTemplate < LabelTemplate {
-  pattern = "—"
-  definition "Template for unordered list items at all levels"
+  pattern = "o"
+  definition "Template for first level unordered list items"
 }
 
 instance UnorderedListItemLabeller < Labeller {
@@ -587,9 +626,37 @@ instance UnorderedListItemLabeller < Labeller {
   definition "Labeller for unordered list items"
 }
 
-// List item labeling - ordered, level 1 (a), b), c)...)
+instance UnorderedListItemLevel2LabelTemplate < LabelTemplate {
+  pattern = "—"
+  definition "Template for second level unordered list items"
+}
+
+instance UnorderedListItemLevel2Labeller < Labeller {
+  id = "unordered_list_item_level2_labeller"
+  sequence = DecimalNumericSequence
+  context = ListContext
+  type = "list_item_unordered_level2"
+  template = UnorderedListItemLevel2LabelTemplate
+  definition "Labeller for second level unordered list items"
+}
+
+instance UnorderedListItemLevel3LabelTemplate < LabelTemplate {
+  pattern = "•"
+  definition "Template for third level unordered list items"
+}
+
+instance UnorderedListItemLevel3Labeller < Labeller {
+  id = "unordered_list_item_level3_labeller"
+  sequence = DecimalNumericSequence
+  context = ListContext
+  type = "list_item_unordered_level3"
+  template = UnorderedListItemLevel3LabelTemplate
+  definition "Labeller for third level unordered list items"
+}
+
+// List item labeling - ordered, level 1
 instance OrderedListItemLevel1LabelTemplate < LabelTemplate {
-  pattern = "%n)"
+  pattern = "%n."
   definition "Template for first level ordered list items"
 }
 
@@ -602,9 +669,9 @@ instance OrderedListItemLevel1Labeller < Labeller {
   definition "Labeller for first level ordered list items"
 }
 
-// List item labeling - ordered, level 2 (1), 2), 3)...)
+// List item labeling - ordered, level 2
 instance OrderedListItemLevel2LabelTemplate < LabelTemplate {
-  pattern = "%n)"
+  pattern = "%n."
   definition "Template for second level ordered list items"
 }
 
@@ -618,9 +685,9 @@ instance OrderedListItemLevel2Labeller < Labeller {
   definition "Labeller for second level ordered list items"
 }
 
-// List item labeling - ordered, level 3 (i), ii), iii)...)
+// List item labeling - ordered, level 3
 instance OrderedListItemLevel3LabelTemplate < LabelTemplate {
-  pattern = "%n)"
+  pattern = "%n."
   definition "Template for third level ordered list items"
 }
 
@@ -634,18 +701,33 @@ instance OrderedListItemLevel3Labeller < Labeller {
   definition "Labeller for third level ordered list items"
 }
 
-// List item labeling - ordered, level 4 (a), b), c)... - repeats first level)
+// List item labeling - ordered, level 4
 instance OrderedListItemLevel4LabelTemplate < LabelTemplate {
-  pattern = "%n)"
+  pattern = "%n."
   definition "Template for fourth level ordered list items"
 }
 
 instance OrderedListItemLevel4Labeller < Labeller {
   id = "ordered_list_item_level4_labeller"
-  sequence = AlphaLowerNumericSequence
+  sequence = AlphaUpperNumericSequence
   context = ListContext
   parent = OrderedListItemLevel3Labeller
   type = "list_item_ordered_level4"
   template = OrderedListItemLevel4LabelTemplate
   definition "Labeller for fourth level ordered list items"
+}
+
+instance OrderedListItemLevel5LabelTemplate < LabelTemplate {
+  pattern = "%n."
+  definition "Template for fifth level ordered list items"
+}
+
+instance OrderedListItemLevel5Labeller < Labeller {
+  id = "ordered_list_item_level5_labeller"
+  sequence = RomanUpperNumericSequence
+  context = ListContext
+  parent = OrderedListItemLevel4Labeller
+  type = "list_item_ordered_level5"
+  template = OrderedListItemLevel5LabelTemplate
+  definition "Labeller for fifth level ordered list items"
 }
