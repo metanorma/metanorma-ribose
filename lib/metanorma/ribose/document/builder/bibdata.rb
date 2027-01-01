@@ -330,10 +330,19 @@ module Metanorma
             abbrev.to_s
           end
 
+          # The organization logo document attribute: a bare image path,
+          # or an image macro value `PATH[Alt text]` / `image:PATH[Alt
+          # text]` carrying the alt text (metanorma-pdfa#86). The
+          # converter's parser is the shared one the standoc front end
+          # uses for document-attribute images.
           def organization_logo(source)
             return nil if source.nil? || source.empty?
 
-            path = attr("#{source}_logo").to_s
+            logo = attr("#{source}_logo").to_s
+            return nil if logo.empty?
+
+            attrs = logo_image_attributes(logo)
+            path = attrs[:src].to_s
             return nil if path.empty?
 
             mime = ::MIME::Types.type_for(path).first.to_s
@@ -341,9 +350,15 @@ module Metanorma
               path, attr("docdir") || Dir.pwd,
             )
             image = ::Metanorma::Document::Relaton::LogoImage.new(
-              src: path, mimetype: mime, inline_svg: inline,
+              src: path, mimetype: mime, inline_svg: inline, alt: attrs[:alt],
             )
             B::Logo.new(image: image)
+          end
+
+          def logo_image_attributes(logo)
+            return @converter.document_attribute_image_attrs(logo) if @converter
+
+            { src: logo }
           end
 
           def organization_name(name)
