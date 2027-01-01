@@ -17,7 +17,7 @@ module Metanorma
         even_footer: "%{page}\t#{DOCX_COPYRIGHT}",
         # The cover names the publisher in full, the footers by its short name.
         cover_header: "© %{publisher}%[ %{year}] – All rights reserved",
-        logo: File.expand_path("../../isodoc/ribose/html/logo.png", __dir__),
+        logo: File.expand_path("logo.png", __dir__),
         logo_width: 123.65, # points
         logo_position: :bottom,
       }.freeze
@@ -71,10 +71,10 @@ module Metanorma
           # :doc is another name for :docx, through the shared converter.
           self.class.write_docx(isodoc_node || inname, outname)
         when :pdf
-          IsoDoc::Ribose::PdfConvert.new(options)
+          Metanorma::Ribose::PdfConvert.new(options)
             .convert(inname, isodoc_node, nil, outname)
         when :presentation
-          IsoDoc::Ribose::PresentationXMLConvert.new(options)
+          Metanorma::Ribose::Presentation::XMLConvert.new(options)
             .convert(inname, isodoc_node, nil, outname)
         else
           super

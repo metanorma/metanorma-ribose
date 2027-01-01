@@ -1,11 +1,10 @@
-require "asciidoctor" unless defined? Asciidoctor::Converter
 require_relative "metanorma/ribose/converter"
 require_relative "metanorma/ribose/cleanup"
 require_relative "metanorma/ribose/validate"
-require_relative "isodoc/ribose/base_convert"
-require_relative "isodoc/ribose/pdf_convert"
-require_relative "isodoc/ribose/presentation_xml_convert"
-require_relative "isodoc/ribose/xref"
+require_relative "metanorma/ribose/presentation/base_convert"
+require_relative "metanorma/ribose/pdf_convert"
+require_relative "metanorma/ribose/presentation/presentation_xml_convert"
+require_relative "metanorma/ribose/presentation/xref"
 require_relative "metanorma/ribose/version"
 require "metanorma-core"
 

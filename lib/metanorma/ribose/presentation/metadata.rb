@@ -1,8 +1,9 @@
-require "isodoc"
+require "metanorma/presentation"
 
-module IsoDoc
+module Metanorma
   module Ribose
-    class Metadata < IsoDoc::Generic::Metadata
+    module Presentation
+    class Metadata < Metanorma::Generic::Metadata
       def configuration
         Metanorma::Ribose.configuration
       end
@@ -14,4 +15,5 @@ module IsoDoc
       end
     end
   end
+end
 end

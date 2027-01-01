@@ -1,11 +1,12 @@
 require "metanorma-generic"
 
-module IsoDoc
+module Metanorma
   module Ribose
-    class Counter < IsoDoc::XrefGen::Counter
+    module Presentation
+    class Counter < Metanorma::Presentation::XrefGen::Counter
     end
 
-    class Xref < IsoDoc::Generic::Xref
+    class Xref < Metanorma::Generic::Xref
       def initial_anchor_names(doc)
         super
         if blank?(@parse_settings) || @parse_settings[:clauses]
@@ -32,14 +33,14 @@ module IsoDoc
           t = clause_title(clause)
           @anchors[clause["id"]] =
             { label:, xref:, elem: @labels["section"],
-              title: t && semx(clause, t, "title"), level: level,
+              title: t && semx(clause, text_node_xml(t), "title"), level: level,
               type: "clause" }
         elsif level > 1
           xref = labelled_autonum(@labels["subclause"], num)
           t = clause_title(clause)
           @anchors[clause["id"]] =
             { label: num, level: level, xref:, subtype: "clause",
-              title: t && semx(clause, t, "title"),
+              title: t && semx(clause, text_node_xml(t), "title"),
               elem: @labels["subclause"] }
         else super end
       end
@@ -57,4 +58,5 @@ module IsoDoc
       end
     end
   end
+end
 end

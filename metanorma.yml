@@ -3,12 +3,9 @@ organization_name_short: Ribose
 organization_name_long: Ribose Asia Limited
 document_namespace: https://www.metanorma.org/ns/ribose
 xml_root_tag: 'rsd-standard'
-logo_path: lib/isodoc/ribose/html/logo.png
+logo_path: lib/metanorma/ribose/logo.png
 validate_rng_file: lib/metanorma/ribose/ribose.rng
-i18nyaml: lib/isodoc/ribose/i18n-en.yaml
-htmlcoverpage: lib/isodoc/ribose/html/html_rsd_titlepage.html
-htmlintropage: lib/isodoc/ribose/html/html_rsd_intro.html
-htmlstylesheet: lib/isodoc/ribose/html/htmlstyle.scss
+i18nyaml: lib/metanorma/ribose/i18n/i18n-en.yaml
 html_bodyfont: '"Source Sans Pro",sans-serif'
 html_headerfont: '"Source Sans Pro",sans-serif'
 html_monospacefont: '"Source Code Pro",monospace'
@@ -16,7 +13,7 @@ html_normalfontsize: "15px"
 html_footnotefontsize: "0.9em"
 html_monospacefontsize: "0.8em"
 boilerplate: lib/metanorma/ribose/boilerplate.adoc
-pdf_stylesheet: lib/isodoc/ribose/ribose.standard.xsl
+pdf_stylesheet: lib/metanorma/ribose/xsl/ribose.standard.xsl
 docid_template: "{% if doctype_abbr %}{{ doctype_abbr }} {%endif%}{{ docnumeric }}{% if stageabbr %}({{ stageabbr }}){%endif%}"
 published_stages:
   - published
