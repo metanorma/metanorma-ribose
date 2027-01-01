@@ -5,6 +5,8 @@ require "metanorma-generic"
 module Metanorma
   module Ribose
     module Document
+      autoload :BibData, "metanorma/ribose/document/bib_data"
+      autoload :BibDataExtension, "metanorma/ribose/document/bib_data"
       autoload :Root, "metanorma/ribose/document/root"
     end
   end
@@ -23,7 +25,8 @@ if defined?(Metanorma::Core::Flavors)
       model_root: Metanorma::Ribose::Document::Root,
       pubid_module: nil,
       renderers: { html: lambda do |_document, **_options|
-        Metanorma::Html::StandardRenderer
+        require "metanorma/ribose/html"
+        Metanorma::Ribose::Html::Renderer
       end },
     ),
   )
