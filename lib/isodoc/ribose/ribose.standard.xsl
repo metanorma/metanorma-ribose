@@ -1143,28 +1143,43 @@
 	</xsl:template>
 
 	<xsl:template match="*[local-name() = 'td']//text() | *[local-name() = 'th']//text()" priority="3">
-		<xsl:variable name="content">
-			<xsl:choose>
-				<xsl:when test="java:replaceAll(java:java.lang.String.new(.), $regex_url_start, '$2') != ''">
-					 <!-- url -->
-					<xsl:call-template name="add-zero-spaces-link-java"/>
-				</xsl:when>
-				<xsl:otherwise>
-					<xsl:call-template name="add-zero-spaces-java"/>
-				</xsl:otherwise>
-			</xsl:choose>
-		</xsl:variable>
+		<xsl:choose>
+			<xsl:when test="ancestor::mn:span[contains(concat(' ', normalize-space(@class), ' '), ' nowrap ')]">
+				<xsl:value-of select="."/>
+			</xsl:when>
+			<xsl:otherwise>
+				<xsl:variable name="content">
+					<xsl:choose>
+						<xsl:when test="java:replaceAll(java:java.lang.String.new(.), $regex_url_start, '$2') != ''">
+							 <!-- url -->
+							<xsl:call-template name="add-zero-spaces-link-java"/>
+						</xsl:when>
+						<xsl:otherwise>
+							<xsl:call-template name="add-zero-spaces-java"/>
+						</xsl:otherwise>
+					</xsl:choose>
+				</xsl:variable>
 
-		<!-- add zero-width space in the words like 'adeOfAbstractTransportaonSpace' to split it in the table's cell -->
-		<xsl:variable name="content2" select="java:replaceAll(java:java.lang.String.new($content),'([a-z]{2,})([A-Z])(.?)','$1​$2$3')"/>
+				<xsl:choose>
+					<!-- Bold identifiers (e.g. PDF dictionary key names) stay atomic: no CamelCase split -->
+					<xsl:when test="ancestor::mn:strong | ancestor::mn:b">
+						<xsl:value-of select="$content"/>
+					</xsl:when>
+					<xsl:otherwise>
+						<!-- add zero-width space in the words like 'adeOfAbstractTransportaonSpace' to split it in the table's cell -->
+						<xsl:variable name="content2" select="java:replaceAll(java:java.lang.String.new($content),'([a-z]{2,})([A-Z])(.?)','$1​$2$3')"/>
 
-		<!-- add zero-width space (#x200B) before character '(' if preceding and following are word chars -->
-		<xsl:variable name="content3" select="java:replaceAll(java:java.lang.String.new($content2), '(\w)(\()(\w)', '$1​$2$3')"/>
+						<!-- add zero-width space (#x200B) before character '(' if preceding and following are word chars -->
+						<xsl:variable name="content3" select="java:replaceAll(java:java.lang.String.new($content2), '(\w)(\()(\w)', '$1​$2$3')"/>
 
-		<!-- replace sequence #x200B to one &#x200B -->
-		<xsl:variable name="content4" select="java:replaceAll(java:java.lang.String.new($content3), '\u200b{2,}', '​')"/>
+						<!-- replace sequence #x200B to one &#x200B -->
+						<xsl:variable name="content4" select="java:replaceAll(java:java.lang.String.new($content3), '\u200b{2,}', '​')"/>
 
-		<xsl:value-of select="$content4"/>
+						<xsl:value-of select="$content4"/>
+					</xsl:otherwise>
+				</xsl:choose>
+			</xsl:otherwise>
+		</xsl:choose>
 	</xsl:template>
 
 	<xsl:template name="insertHeaderFooter">
@@ -4856,6 +4871,13 @@
 	<!-- Note: to enable the addition of character span markup with semantic styling for DIS Word output -->
 	<xsl:template match="mn:span">
 		<xsl:apply-templates/>
+	</xsl:template>
+
+	<!-- Atomic inline text: never introduce a line-break opportunity inside. -->
+	<xsl:template match="mn:span[contains(concat(' ', normalize-space(@class), ' '), ' nowrap ')]">
+		<fo:inline keep-together.within-line="always">
+			<xsl:apply-templates/>
+		</fo:inline>
 	</xsl:template>
 
 	<!-- Don't break standard's numbers -->
